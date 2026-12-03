@@ -32,5 +32,15 @@ try {
  assert.equal(p.renewalCoverage(80, 200).shortage, 120);
  assert.equal(p.renewalCoverage(200, null), null);
  assert.equal(p.renewalCoverage(160, 200, 20).sufficient, true);
+ const stored = new Map();
+ globalThis.localStorage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
+ assert.equal(p.returnNoticeHidden(1, 99), false);
+ p.dismissReturnNotice(1);
+ assert.equal(p.returnNoticeHidden(1, 99), true, 'dismissal survives another read');
+ assert.equal(p.returnNoticeHidden(2, 99), false, 'dismissal never hides another account');
+ p.markReturnSetupComplete(2, 99);
+ assert.equal(p.returnNoticeHidden(2, 99), true, 'completed setup hides the notice');
+ assert.equal(p.returnNoticeHidden(2, 100), false, 'another service remains independent');
+ delete globalThis.localStorage;
  console.log('PASS returning-customer priority, existing-access selection, conversion and renewal balance');
 } finally { rmSync(dir, { recursive: true, force: true }); }

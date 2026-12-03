@@ -835,7 +835,7 @@ export default function ConnectMarzban({ usi, service, onAssistantStepChange, co
         </div>
       </div>
 
-      {afterImport}
+      {afterImport && <div className="cm__afterImport">{afterImport}</div>}
 
       {ready && (
         <div className={`card cm__devicesCard${assistantMode && assistantStep !== "done" ? " cm__assistantSecondary" : ""}`}>

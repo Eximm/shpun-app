@@ -45,16 +45,16 @@ export function BonusOpportunityModal({
       ? offer.code
       : `+${offer.percent}%`;
   const icon = offer.kind === "review_bonus" ? "💬" : isReturn ? "↩️" : "🎁";
+  const extension = offer.mechanic === "paid_extension";
   const title = activated
     ? t("bonus.offer.return.success_title")
     : offer.kind === "review_bonus"
       ? t("bonus.offer.review.title")
       : isReturn
-        ? t("bonus.offer.return.title")
+        ? t(extension ? "returnExtension.offer_title" : "bonus.offer.return.title")
         : offer.source === "return"
           ? t("bonus.offer.topup.return_title")
           : t("bonus.offer.topup.firstpay_title");
-  const extension = offer.mechanic === "paid_extension";
   const text = activated
     ? t(extension ? "returnExtension.offer_success" : "bonus.offer.return.success_text", { percent: isReturn ? offer.percent : 0, days: isReturn ? offer.tariffDays : 0 })
     : offer.kind === "review_bonus"
@@ -119,14 +119,15 @@ export function BonusOpportunityModal({
           ×
         </button>
         <div className="firstPayBonusModal__icon" aria-hidden="true">{activated ? "✅" : icon}</div>
-        <div className="firstPayBonusModal__eyebrow">{t("bonus.offer.eyebrow")}</div>
+        {!extension && <div className="firstPayBonusModal__eyebrow">{t("bonus.offer.eyebrow")}</div>}
         {!activated && <div className={`firstPayBonusModal__percent${isReturn ? " bonusOpportunityModal__code" : ""}`}>{value}</div>}
         <h2 className="firstPayBonusModal__title">{title}</h2>
         {!activated && offer.description && (
           <p className="firstPayBonusModal__text bonusOpportunityModal__description">{offer.description}</p>
         )}
         <p className="firstPayBonusModal__text">{text}</p>
-        {isReturn && !activated && (
+        {extension && isReturn && !activated && <p className="firstPayBonusModal__text bonusOpportunityModal__rewardLine">{t("returnExtension.bonus_pending", { percent: offer.percent })}</p>}
+        {isReturn && !activated && !extension && (
           <div className="firstPayBonusModal__example">
             {t("bonus.offer.return.details", { days: offer.tariffDays, inactiveDays: offer.inactiveDays })}
           </div>

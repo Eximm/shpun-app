@@ -11,3 +11,18 @@ export function renewalCoverage(balance: number, price: number | null, discount 
   const amount = Math.round((total - bonusUsed) * 100) / 100;
   return { amount, bonusUsed, total, sufficient: balance >= amount, shortage: Math.max(0, Math.ceil((amount - balance) * 100) / 100) };
 }
+
+// Notices are scoped to the signed-in account on this device.
+export function returnNoticeHidden(userId: number, serviceId = 0) {
+  if (!userId) return false;
+  try { return localStorage.getItem(`return-notice.dismissed.v1:${userId}`) === "1" || (serviceId > 0 && localStorage.getItem(`return-notice.connected.v1:${userId}:${serviceId}`) === "1"); }
+  catch { return false; }
+}
+export function dismissReturnNotice(userId: number) {
+  if (!userId) return;
+  try { localStorage.setItem(`return-notice.dismissed.v1:${userId}`, "1"); } catch { /* keep the current view usable */ }
+}
+export function markReturnSetupComplete(userId: number, serviceId: number) {
+  if (!userId || !serviceId) return;
+  try { localStorage.setItem(`return-notice.connected.v1:${userId}:${serviceId}`, "1"); } catch { /* optional notice preference */ }
+}

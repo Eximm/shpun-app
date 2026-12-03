@@ -1,6 +1,7 @@
 // FILE: web/src/pages/Services.tsx
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { markReturnSetupComplete } from "../shared/returnBonus";
 import { ReturnBonusCard } from "../shared/ui/ReturnBonusCard";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -395,6 +396,7 @@ function ConnectInline({ kind, service, mobileKey, onDone, t }: {
             <div className="actions actions--2">
               <button className="btn btn--primary" type="button" onClick={() => {
                 try {
+                  markReturnSetupComplete(Number(me?.profile.id || 0), service.userServiceId);
                   localStorage.removeItem("connection-assistant.snoozed-until.v1");
                   sessionStorage.removeItem("connection-assistant.screen.v1");
                   sessionStorage.setItem("landing_destination", "home");
