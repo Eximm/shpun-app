@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 let pending = false;
+let eligible = false;
 let services: any[] = [];
 let projectionAvailable = true;
 let created = 0;
@@ -16,7 +17,7 @@ const shm = http.createServer((req, res) => {
     let response: any = { ok: 1, data: {} };
     if (req.url?.includes("template/shpun_app")) {
       if (action === "promo.return.status") response = projectionAvailable ? { ok: 1, return_bonus: { pending: pending ? 1 : 0, tariff_activated: services.some(s => s.service_id === 56) ? 1 : 0, tariff_user_service_id: 99, tariff_id: 56 } } : { ok: 1 };
-      if (action === "promo.opportunities.status") response = { ok: 1, return_offer: { pending: pending ? 1 : 0 }, first_pay: {} };
+      if (action === "promo.opportunities.status") response = { ok: 1, return_offer: { pending: pending ? 1 : 0, active: 1, eligible: eligible ? 1 : 0 }, first_pay: {} };
     } else if (req.url?.includes("user/service")) response = { data: services };
     else if (req.url?.includes("service/order") && req.method === "GET") response = { data: [{ service_id: 51, name: "Flex", cost: 200, period: 1, category: "remnawave", config: {} }] };
     else if (req.url?.includes("service/order") && req.method === "PUT") { created++; response = { data: { user_service_id: 100, service_id: 51, status: "NOT PAID" } }; }
@@ -73,7 +74,7 @@ test("a fresh account without bonus or access can still order", async () => {
   projectionAvailable = true; services = []; pending = false;
   await order(); assert.equal(created, 1);
 });
-test("a separate Flex order requires manual confirmation for the current active service", async () => {
+test("an active return promotion cannot be bypassed by additional-order confirmation", async () => {
   services = [{ user_service_id: 99, service_id: 56, status: "ACTIVE", next: 51, service: { category: "remnawave" } }];
   const before = created;
   assert.equal((await order(false, 98)).statusCode, 409);
@@ -82,7 +83,20 @@ test("a separate Flex order requires manual confirmation for the current active 
   assert.equal((await order(false, 99)).statusCode, 409);
   assert.equal(created, before);
   pending = false;
-  await order(false, 99);
+  assert.equal((await order(false, 99)).statusCode, 409);
+  assert.equal(created, before);
+  services = [{ user_service_id: 99, service_id: 51, status: "ACTIVE" }];
+  assert.equal((await order(false, 99)).statusCode, 200);
   assert.equal(created, before + 1);
 });
+test("a stale wizard offers available return promo before ordinary checkout", async () => {
+  services = []; pending = false; eligible = true;
+  const before = created;
+  const response = await order();
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.json().reason, "return_offer_available");
+  assert.equal(created, before);
+  eligible = false;
+});
+
 test.after(async () => { await app.close(); await new Promise<void>(resolve => shm.close(() => resolve())); });

@@ -722,7 +722,7 @@ export function ServicesOrder() {
         return
       }
       if (assistantMode && code === 'assistant_existing_access') {
-        navigate('/home', { replace: true }); return;
+        navigate('/assistant', { replace: true }); return;
       }
       setActivePlan(null)
       const info = getOrderError(e, t)
@@ -995,12 +995,12 @@ export function ServicesOrder() {
                 </button>
               </div>
             </div>
-            <div className="so__note duplicate-order-modal__checkout">
+            {!duplicateNotice.promotional && <div className="so__note duplicate-order-modal__checkout">
               <p className="p">{t('servicesOrder.active_plan.confirm')}</p>
               <button className="btn btn--primary" type="button" disabled={creating} onClick={() => void createOrder(duplicateNotice.userServiceId)}>
                 {t(creating ? 'connect.wait' : 'servicesOrder.active_plan.continue')}
               </button>
-            </div>
+            </div>}
           </div>
         </dialog>,
         document.body,

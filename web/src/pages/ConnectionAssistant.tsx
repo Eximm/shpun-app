@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMe } from "../app/auth/useMe";
+import { BonusOpportunityModal, type BonusOpportunity } from "../app/auth/BonusOpportunityModal";
 import { ReturnBonusCard } from "../shared/ui/ReturnBonusCard";
 import { EmailVerifyModal } from "./Profile";
 import { apiFetch } from "../shared/api/client";
@@ -235,6 +236,7 @@ export function ConnectionAssistant() {
   const { me, loading: meLoading, refetch: refetchMe } = useMe();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [returnOffer, setReturnOffer] = useState<BonusOpportunity | null>(null);
   const [emailChecked, setEmailChecked] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [items, setItems] = useState<ServiceItem[]>([]);
@@ -250,7 +252,11 @@ export function ConnectionAssistant() {
     if (!silent) setLoading(true);
     setError(null);
     try {
-      const [response] = await Promise.all([apiFetch<ServicesResponse>("/services", { method: "GET" }), refetchMe()]);
+      const [response, offers] = await Promise.all([
+        apiFetch<ServicesResponse>("/services", { method: "GET" }),
+        apiFetch<{ items: BonusOpportunity[] }>("/promo/opportunities"), refetchMe(),
+      ]);
+      setReturnOffer(offers.items.find((offer) => offer.kind === "return_promo") ?? null);
       setItems(Array.isArray(response.items) ? response.items : []);
     } catch (nextError) {
       setError(nextError);
@@ -273,7 +279,7 @@ export function ConnectionAssistant() {
 
 
   useEffect(() => {
-    if (returnFlow) return;
+    if (returnFlow || returnOffer) return;
     let stopped = false;
     const refresh = () => { if (!stopped) void load(true); };
     const timer = window.setInterval(refresh, 3500);
@@ -286,7 +292,7 @@ export function ConnectionAssistant() {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [current, load, returnFlow]);
+  }, [current, load, returnFlow, returnOffer]);
 
   useEffect(() => {
     if (!current || current.status !== "active" || !needsSubscriptionLink(current.category)) return;
@@ -319,10 +325,10 @@ export function ConnectionAssistant() {
   }, [current, subscriptionReadyUsi]);
 
   useEffect(() => {
-    if (returnFlow || !current || current.status !== "active") return;
+    if (returnFlow || returnOffer || !current || current.status !== "active") return;
     if (needsSubscriptionLink(current.category) && subscriptionReadyUsi !== current.userServiceId) return;
     navigate(`/services?usi=${encodeURIComponent(String(current.userServiceId))}&connect=1&assistant=1`, { replace: true });
-  }, [current, navigate, subscriptionReadyUsi, returnFlow]);
+  }, [current, navigate, subscriptionReadyUsi, returnFlow, returnOffer]);
 
   function chooseDevice(device: DeviceKind) {
     const kind = device === "router" ? "marzban_router" : "flex";
@@ -379,6 +385,14 @@ export function ConnectionAssistant() {
     );
   }
 
+  if (returnOffer) return <BonusOpportunityModal open offer={returnOffer}
+    onActivate={async (code) => {
+      await apiFetch("/promo/apply", { method: "POST", body: { code } });
+      await load(true);
+    }}
+    onOpenPayments={() => navigate("/payments?return=%2Fassistant")}
+    onOpenReviews={() => navigate("/reviews")}
+    onClose={exitToHome} />;
   if (returnFlow) return <div className="section"><ReturnBonusCard /><button className="btn" type="button" onClick={exitToHome}>{t("assistant.connect.exit")}</button></div>;
 
   if (current && ["blocked", "error"].includes(current.status)) return <div className="assistant assistant--center">

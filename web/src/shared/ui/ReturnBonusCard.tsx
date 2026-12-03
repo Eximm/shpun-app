@@ -52,6 +52,7 @@ export function ReturnBonusCard() {
       <button type="button" className="btn btn--primary" onClick={() => navigate(bonus.pending ? "/payments?return=%2Fhome" : active ? `/services?usi=${service!.userServiceId}&connect=1&assistant=1` : `/services?usi=${service!.userServiceId}`)}>
         {t(bonus.pending ? "returnPlan.topup" : active ? "returnPlan.setup" : "returnPlan.open")}
       </button>
+      {active && <button type="button" className="btn btn--soft" onClick={() => navigate("/payments?return=%2Fassistant")}>{t("returnPlan.topup")}</button>}
     </div>
   </section>;
 }

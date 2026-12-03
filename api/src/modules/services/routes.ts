@@ -1729,6 +1729,7 @@ export async function servicesRoutes(app: FastifyInstance) {
     // The assistant may have been open while a payment activated a promotion.
     // Recheck at the mutation boundary, including old browser tabs.
     {
+      userServicesForOrder = null; // Never reuse the earlier preflight at the mutation boundary.
       const [account, services, promotions] = await Promise.all([
         shmShpunAppReturnBonus(shmSessionId), loadUserServicesForOrderCheck(), shmShpunAppPromoOpportunities(shmSessionId),
       ]);
@@ -1746,8 +1747,11 @@ export async function servicesRoutes(app: FastifyInstance) {
       const existingActive = activeReturnPlan ?? services.items.find((item: any) =>
         !Number(item.parent) && Number(item.service_id) === serviceId && mapStatus(item.status) === "active"
       );
-      const additionalConfirmed = existingActive && body.assistant !== true &&
+      const additionalConfirmed = existingActive && !activeReturnPlan && body.assistant !== true &&
         body.additional_for_user_service_id === Number(existingActive.user_service_id);
+      if (body.assistant === true && flag(offer?.active) && flag(offer?.eligible)) {
+        return reply.code(409).send({ ok: false, error: "assistant_existing_access", reason: "return_offer_available" });
+      }
       if (existingActive && !additionalConfirmed) {
         return reply.code(409).send({
           ok: false,
