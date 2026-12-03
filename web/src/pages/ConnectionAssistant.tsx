@@ -275,7 +275,7 @@ export function ConnectionAssistant() {
   }, [refetchMe]);
 
   const current = useMemo(() => selectConnectionService(items, targetUsi), [items, targetUsi]);
-  const returnFlow = Boolean(me?.returnBonus?.pending || (me?.returnBonus?.tariffActivated && items.some((item) => item.userServiceId === me.returnBonus?.userServiceId && item.serviceId === me.returnBonus?.tariffId && item.status !== "removed")));
+  const returnFlow = me?.returnBonus?.mechanic !== "paid_extension" && Boolean(me?.returnBonus?.pending || (me?.returnBonus?.tariffActivated && items.some((item) => item.userServiceId === me.returnBonus?.userServiceId && item.serviceId === me.returnBonus?.tariffId && item.status !== "removed")));
 
 
   useEffect(() => {
@@ -358,6 +358,7 @@ export function ConnectionAssistant() {
     return (
       <div className="assistant assistant--center" aria-busy="true">
         <AssistantLanguageSwitch lang={lang} onChange={setLang} />
+        {me?.returnBonus?.mechanic === "paid_extension" && <ReturnBonusCard returnTo="/assistant" />}
         <div className="assistant__orb assistant__orb--pulse" aria-hidden="true">✨</div>
         <div className="assistant__title">{t("assistant.loading.title")}</div>
         <p className="assistant__text">{t("assistant.loading.text")}</p>
@@ -369,6 +370,7 @@ export function ConnectionAssistant() {
     return (
       <div className="assistant assistant--center">
         <AssistantLanguageSwitch lang={lang} onChange={setLang} />
+        {me?.returnBonus?.mechanic === "paid_extension" && <ReturnBonusCard returnTo="/assistant" />}
         <div className="assistant__orb" aria-hidden="true">🛟</div>
         <div className="assistant__title">{t("assistant.error.title")}</div>
         <p className="assistant__text">{t("assistant.error.text")}</p>
@@ -411,6 +413,7 @@ export function ConnectionAssistant() {
     return (
       <div className="assistant assistant--center">
         <AssistantLanguageSwitch lang={lang} onChange={setLang} />
+        {me?.returnBonus?.mechanic === "paid_extension" && <ReturnBonusCard returnTo="/assistant" />}
         <div className="assistant__step">{t("assistant.resume.eyebrow")}</div>
         <div className="assistant__orb" aria-hidden="true">💳</div>
         <div className="assistant__title">{t("assistant.resume.title")}</div>
@@ -436,6 +439,7 @@ export function ConnectionAssistant() {
     return (
       <div className="assistant assistant--center" aria-live="polite">
         <AssistantLanguageSwitch lang={lang} onChange={setLang} />
+        {me?.returnBonus?.mechanic === "paid_extension" && <ReturnBonusCard returnTo="/assistant" />}
         <div className="assistant__step">{t("assistant.wait.eyebrow")}</div>
         <div className="assistant__orb assistant__orb--pulse" aria-hidden="true">⚙️</div>
         <div className="assistant__title">{t("assistant.wait.title")}</div>
@@ -458,6 +462,7 @@ export function ConnectionAssistant() {
     return (
       <div className="assistant assistant--center assistant--key-wait" aria-live="polite">
         <AssistantLanguageSwitch lang={lang} onChange={setLang} />
+        {me?.returnBonus?.mechanic === "paid_extension" && <ReturnBonusCard returnTo="/assistant" />}
         <div className="assistant__step">{t("assistant.wait.eyebrow")}</div>
         <div className="assistant__orb assistant__orb--pulse" aria-hidden="true">🔗</div>
         <div className="assistant__title">{t("assistant.wait.subscription_title")}</div>
@@ -474,6 +479,7 @@ export function ConnectionAssistant() {
     return (
       <div className="assistant assistant--center">
         <AssistantLanguageSwitch lang={lang} onChange={setLang} />
+        {me?.returnBonus?.mechanic === "paid_extension" && <ReturnBonusCard returnTo="/assistant" />}
         <div className="assistant__step">{t("assistant.offer.eyebrow")}</div>
         <div className="assistant__orb" aria-hidden="true">👋</div>
         <div className="assistant__title">{t("assistant.offer.title")}</div>
@@ -523,6 +529,7 @@ export function ConnectionAssistant() {
   return (
     <div className="assistant assistant--device-screen">
       <AssistantLanguageSwitch lang={lang} onChange={setLang} />
+        {me?.returnBonus?.mechanic === "paid_extension" && <ReturnBonusCard returnTo="/assistant" />}
       <div className="assistant__step">{t("assistant.device.eyebrow")}</div>
       <div className="assistant__title">{t("assistant.device.title")}</div>
       <p className="assistant__text">{t("assistant.device.text")}</p>

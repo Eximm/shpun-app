@@ -8,5 +8,10 @@ export function publicReturnBonus(settings: unknown) {
   const num = (v: unknown) => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
   return { pending: flag(value.pending), applied: flag(value.applied), tariffActivated: flag(value.tariff_activated),
     userServiceId: num(value.tariff_user_service_id), tariffId: num(value.tariff_id), days: num(value.tariff_days),
-    percent: num(value.percent || value.applied_percent) };
+    percent: num(value.percent || value.applied_percent),
+    ...(value.mechanic === "paid_extension" ? { mechanic: "paid_extension" as const,
+      daysPending: flag(value.days_pending), daysApplied: flag(value.days_applied),
+      extensionUserServiceId: num(value.extension_user_service_id),
+      extensionExpire: typeof value.extension_expire === "string" ? value.extension_expire : null,
+      bonusAmount: num(value.bonus_amount) } : {}) };
 }

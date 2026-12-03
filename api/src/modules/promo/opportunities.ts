@@ -1,6 +1,6 @@
 import type { PromotionCampaignId, PromotionDisplaySetting } from "./displaySettingsRepo.js";
 
-export type BonusOpportunity = { description?: string } & (
+export type BonusOpportunity = { description?: string; mechanic?: "paid_extension" } & (
   | {
       id: string;
       campaignId: "first_pay" | "return15";
@@ -60,6 +60,7 @@ export function buildBonusOpportunities(input: {
     items.push({
       id: `topup:return:${returnCode}:${returnPercent}:${tariffDays}`,
       campaignId: "return15",
+      ...(returnOffer.mechanic === "paid_extension" ? { mechanic: "paid_extension" as const } : {}),
       kind: "topup_bonus",
       source: "return",
       percent: returnPercent,
@@ -80,6 +81,7 @@ export function buildBonusOpportunities(input: {
     items.push({
       id: `return:${returnCode}:${returnPercent}:${tariffDays}`,
       campaignId: "return15",
+      ...(returnOffer.mechanic === "paid_extension" ? { mechanic: "paid_extension" as const } : {}),
       kind: "return_promo",
       code: returnCode,
       percent: returnPercent,

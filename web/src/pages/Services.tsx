@@ -1,6 +1,7 @@
 // FILE: web/src/pages/Services.tsx
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ReturnBonusCard } from "../shared/ui/ReturnBonusCard";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiFetch } from "../shared/api/client";
@@ -904,6 +905,7 @@ export function Services() {
   return (
     <div className={`section services-page${hasServices ? " services-page--has-services" : ""}`}>
 
+      <ReturnBonusCard />
       <PaymentSuccessModal open={paySuccessOpen} onClose={() => setPaySuccessOpen(false)} />
 
       {/* ── Главный следующий шаг ── */}

@@ -1,4 +1,4 @@
-export type ReturnBonusState = { pending: boolean; applied: boolean; tariffActivated: boolean; userServiceId: number; tariffId: number; days: number; percent: number };
+export type ReturnBonusState = { mechanic?: "paid_extension"; daysPending?: boolean; daysApplied?: boolean; extensionUserServiceId?: number; extensionExpire?: string | null; bonusAmount?: number; pending: boolean; applied: boolean; tariffActivated: boolean; userServiceId: number; tariffId: number; days: number; percent: number };
 export type ReturnBonusService = { userServiceId: number; serviceId: number; title: string; status: string; expireAt?: string | null; nextServiceId?: number | null; autoBill?: boolean };
 export function returnBonusService(items: readonly ReturnBonusService[], bonus: ReturnBonusState | null | undefined) {
   if (!bonus?.tariffActivated || !bonus.userServiceId) return null;

@@ -41,7 +41,7 @@ export type MeResponse = {
   bonus: number;
   discount: number;
   referralsCount?: number;
-  returnBonus?: { pending: boolean; applied: boolean; tariffActivated: boolean; userServiceId: number; tariffId: number; days: number; percent: number } | null;
+  returnBonus?: { mechanic?: "paid_extension"; daysPending?: boolean; daysApplied?: boolean; extensionUserServiceId?: number; extensionExpire?: string | null; bonusAmount?: number; pending: boolean; applied: boolean; tariffActivated: boolean; userServiceId: number; tariffId: number; days: number; percent: number } | null;
   referralBonus?: {
     pending: boolean;
     percent: number;

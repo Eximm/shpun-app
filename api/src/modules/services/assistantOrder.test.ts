@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 let pending = false;
+let mechanic: string | undefined;
 let eligible = false;
 let services: any[] = [];
 let projectionAvailable = true;
@@ -16,8 +17,8 @@ const shm = http.createServer((req, res) => {
     const action = new URLSearchParams(body).get("action");
     let response: any = { ok: 1, data: {} };
     if (req.url?.includes("template/shpun_app")) {
-      if (action === "promo.return.status") response = projectionAvailable ? { ok: 1, return_bonus: { pending: pending ? 1 : 0, tariff_activated: services.some(s => s.service_id === 56) ? 1 : 0, tariff_user_service_id: 99, tariff_id: 56 } } : { ok: 1 };
-      if (action === "promo.opportunities.status") response = { ok: 1, return_offer: { pending: pending ? 1 : 0, active: 1, eligible: eligible ? 1 : 0 }, first_pay: {} };
+      if (action === "promo.return.status") response = projectionAvailable ? { ok: 1, return_bonus: { mechanic, days_pending: 1, pending: pending ? 1 : 0, tariff_activated: services.some(s => s.service_id === 56) ? 1 : 0, tariff_user_service_id: 99, tariff_id: 56 } } : { ok: 1 };
+      if (action === "promo.opportunities.status") response = { ok: 1, return_offer: { mechanic, pending: pending ? 1 : 0, active: 1, eligible: eligible ? 1 : 0 }, first_pay: {} };
     } else if (req.url?.includes("user/service")) response = { data: services };
     else if (req.url?.includes("service/order") && req.method === "GET") response = { data: [{ service_id: 51, name: "Flex", cost: 200, period: 1, category: "remnawave", config: {} }] };
     else if (req.url?.includes("service/order") && req.method === "PUT") { created++; response = { data: { user_service_id: 100, service_id: 51, status: "NOT PAID" } }; }
@@ -97,6 +98,14 @@ test("a stale wizard offers available return promo before ordinary checkout", as
   assert.equal(response.json().reason, "return_offer_available");
   assert.equal(created, before);
   eligible = false;
+});
+
+test("paid-extension campaign permits ordinary Flex checkout while days await payment", async () => {
+  services = []; pending = true; eligible = false; mechanic = "paid_extension";
+  const before = created;
+  assert.equal((await order()).statusCode, 200);
+  assert.equal(created, before + 1);
+  mechanic = undefined; pending = false;
 });
 
 test.after(async () => { await app.close(); await new Promise<void>(resolve => shm.close(() => resolve())); });

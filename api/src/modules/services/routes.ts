@@ -1737,6 +1737,7 @@ export async function servicesRoutes(app: FastifyInstance) {
         return reply.code(503).send({ ok: false, error: "assistant_state_unavailable" });
       }
       const returnBonus = publicReturnBonus(account.json);
+      const paidExtension = returnBonus?.mechanic === "paid_extension";
       const current = services.items.find((x: any) => !x.parent && String(x.status).toUpperCase() !== "REMOVED");
       const promoService = services.items.find((x: any) => Number(x.user_service_id) === returnBonus?.userServiceId && Number(x.service_id) === returnBonus?.tariffId && String(x.status).toUpperCase() !== "REMOVED");
       const offer = (promotions.json as any)?.return_offer;
@@ -1764,7 +1765,7 @@ export async function servicesRoutes(app: FastifyInstance) {
           autoBill: flag(existingActive.auto_bill),
         });
       }
-      if ((body.assistant === true && (current || flag(firstPay?.pending) || (flag(offer?.active) && flag(offer?.eligible)))) || flag(offer?.pending) || returnBonus?.pending || (promoService && !activeReturnPlan && serviceId === Number(promoService.next))) {
+      if ((body.assistant === true && (current || flag(firstPay?.pending) || (flag(offer?.active) && flag(offer?.eligible)))) || (!paidExtension && (flag(offer?.pending) || returnBonus?.pending)) || (promoService && !activeReturnPlan && serviceId === Number(promoService.next))) {
         return reply.code(409).send({
           ok: false,
           error: "assistant_existing_access",

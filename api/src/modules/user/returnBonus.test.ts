@@ -8,3 +8,12 @@ test("return promotion projection keeps only billing lifecycle fields", () => {
   assert.equal(publicReturnBonus(undefined), null);
   assert.equal(publicReturnBonus("invalid"), null);
 });
+
+test("paid extension exposes explicit earned days and bonus without a promotional tariff", () => {
+  const state = publicReturnBonus({ return_bonus: { mechanic: "paid_extension", pending: 0, applied: 1, days_applied: 1, extension_user_service_id: 100, extension_expire: "2027-01-10 00:00:00", bonus_amount: 30, tariff_days: 7 } });
+  assert.equal(state?.mechanic, "paid_extension");
+  assert.equal(state?.daysApplied, true);
+  assert.equal(state?.extensionUserServiceId, 100);
+  assert.equal(state?.tariffActivated, false);
+  assert.equal(state?.bonusAmount, 30);
+});

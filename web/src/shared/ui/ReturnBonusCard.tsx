@@ -15,7 +15,7 @@ export function ReturnBonusCard({ returnTo = "/home" }: { returnTo?: string }) {
   const [items, setItems] = useState<ReturnBonusService[]>([]);
   const [tariffs, setTariffs] = useState<Array<{ serviceId: number; title: string; price: number; noDiscount?: boolean; bonusLimitPercent?: number }>>([]);
   useEffect(() => {
-    if (!bonus?.tariffActivated) return;
+    if (!bonus?.tariffActivated && bonus?.mechanic !== "paid_extension") return;
     let cancelled = false;
     const refresh = async () => {
       try {
@@ -30,9 +30,22 @@ export function ReturnBonusCard({ returnTo = "/home" }: { returnTo?: string }) {
     window.addEventListener("focus", refresh);
     const timer = window.setInterval(refresh, 15000);
     return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [bonus?.tariffActivated, bonus?.userServiceId, me?.balance.amount]);
+  }, [bonus?.tariffActivated, bonus?.userServiceId, bonus?.mechanic, bonus?.daysApplied, me?.balance.amount]);
   if (!bonus) return null;
   const service = returnBonusService(items, bonus);
+  if (bonus.mechanic === "paid_extension") {
+    const extended = items.find((item) => item.userServiceId === bonus.extensionUserServiceId && item.status !== "removed");
+    if (bonus.daysApplied && !extended) return null;
+    const date = bonus.extensionExpire && Number.isFinite(Date.parse(bonus.extensionExpire))
+      ? new Date(bonus.extensionExpire).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : null;
+    const synced = extended?.status === "active";
+    return <section className="card return-bonus-card" aria-live="polite"><div className="card__body">
+      <h2 className="h1">{t(bonus.daysApplied ? synced ? "returnExtension.done_title" : "returnExtension.sync_title" : "returnExtension.pending_title")}</h2>
+      <p className="p">{t(bonus.daysApplied ? synced ? "returnExtension.done_text" : "returnExtension.sync_text" : "returnExtension.pending_text", { days: bonus.days, date: date ?? t("returnPlan.date_unknown"), percent: bonus.percent })}</p>
+      <p className="p">{bonus.applied ? t("returnExtension.bonus_done", { amount: money(bonus.bonusAmount ?? 0) }) : t("returnExtension.bonus_pending", { percent: bonus.percent })}</p>
+      {returnTo !== "/assistant" && (!bonus.daysApplied || synced) && <button className="btn btn--primary" type="button" onClick={() => navigate(bonus.daysApplied && extended ? `/services?usi=${extended.userServiceId}&connect=1&assistant=1` : "/assistant")}>{t(bonus.daysApplied ? "returnPlan.setup" : "returnExtension.continue")}</button>}
+    </div></section>;
+  }
   if (!bonus.pending && !service) return null;
   const active = service?.status === "active";
   const next = tariffs.find((item) => item.serviceId === service?.nextServiceId);

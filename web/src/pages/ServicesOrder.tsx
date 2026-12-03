@@ -666,9 +666,9 @@ export function ServicesOrder() {
       if (assistantMode) {
         const [services, offers] = await Promise.all([
           apiFetch<{ items: Array<{ status: string }> }>('/services'),
-          apiFetch<{ items: Array<{ kind: string }> }>('/promo/opportunities'),
+          apiFetch<{ items: Array<{ kind: string; mechanic?: string }>  }>('/promo/opportunities'),
         ]);
-        if (services.items.some((item) => ['active', 'pending', 'init'].includes(item.status)) || offers.items.some((item) => item.kind !== 'review_bonus')) {
+        if (services.items.some((item) => ['active', 'pending', 'init'].includes(item.status)) || offers.items.some((item) => item.kind !== 'review_bonus' && item.mechanic !== 'paid_extension')) {
           navigate('/assistant', { replace: true });
           return;
         }

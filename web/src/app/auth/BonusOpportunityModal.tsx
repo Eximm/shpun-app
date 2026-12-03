@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useI18n } from "../../shared/i18n";
 import { useAccountMoney } from "../../shared/money/useAccountMoney";
 
-export type BonusOpportunity = { description?: string } & (
+export type BonusOpportunity = { description?: string; mechanic?: "paid_extension" } & (
   | { id: string; campaignId: "return15"; kind: "return_promo"; code: string; percent: number; inactiveDays: number; tariffDays: number }
   | { id: string; campaignId: "return15" | "first_pay"; kind: "topup_bonus"; source: "return" | "first_pay"; percent: number; code?: string; tariffDays?: number }
   | { id: string; campaignId: "review_reward"; kind: "review_bonus"; amount: number });
@@ -54,14 +54,15 @@ export function BonusOpportunityModal({
         : offer.source === "return"
           ? t("bonus.offer.topup.return_title")
           : t("bonus.offer.topup.firstpay_title");
+  const extension = offer.mechanic === "paid_extension";
   const text = activated
-    ? t("bonus.offer.return.success_text", { percent: isReturn ? offer.percent : 0, days: isReturn ? offer.tariffDays : 0 })
+    ? t(extension ? "returnExtension.offer_success" : "bonus.offer.return.success_text", { percent: isReturn ? offer.percent : 0, days: isReturn ? offer.tariffDays : 0 })
     : offer.kind === "review_bonus"
       ? t("bonus.offer.review.text", { amount: formatMoney(offer.amount) })
       : isReturn
-        ? t("bonus.offer.return.text", { percent: offer.percent, days: offer.tariffDays })
+        ? t(extension ? "returnExtension.offer_text" : "bonus.offer.return.text", { percent: offer.percent, days: offer.tariffDays })
         : offer.source === "return"
-          ? t("bonus.offer.topup.return_text", { percent: offer.percent, days: offer.tariffDays ?? 7 })
+          ? t(extension ? "returnExtension.offer_topup" : "bonus.offer.topup.return_text", { percent: offer.percent, days: offer.tariffDays ?? 7 })
           : t("bonus.offer.topup.firstpay_text", { percent: offer.percent });
 
   const runPrimary = async () => {
@@ -94,7 +95,7 @@ export function BonusOpportunityModal({
     : offer.kind === "review_bonus"
       ? t("bonus.offer.review.button")
       : isTopup
-        ? t("bonus.offer.topup.button")
+        ? t(extension ? "returnExtension.continue" : "bonus.offer.topup.button")
         : t("bonus.offer.return.button");
 
   return createPortal(

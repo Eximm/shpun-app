@@ -667,12 +667,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           if (activeBonusOpportunity && uid) writeBonusOfferDismissed(uid, serverAuthSessionId, activeBonusOpportunity.id);
           setBonusPromptClosed(true);
           await refetchMe();
-          navigate("/home");
+          navigate(activeBonusOpportunity?.mechanic === "paid_extension" ? "/assistant" : "/home");
         }}
         onOpenPayments={() => {
           if (activeBonusOpportunity && uid) writeBonusOfferDismissed(uid, serverAuthSessionId, activeBonusOpportunity.id);
           setBonusPromptClosed(true);
-          navigate("/payments");
+          navigate(activeBonusOpportunity?.mechanic === "paid_extension" ? "/assistant" : "/payments");
         }}
         onOpenReviews={() => {
           if (activeBonusOpportunity && uid) writeBonusOfferDismissed(uid, serverAuthSessionId, activeBonusOpportunity.id);
