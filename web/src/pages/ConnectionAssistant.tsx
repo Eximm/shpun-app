@@ -279,7 +279,7 @@ export function ConnectionAssistant() {
 
 
   useEffect(() => {
-    if (returnFlow || returnOffer) return;
+    if (returnOffer || (returnFlow && !me?.returnBonus?.pending)) return;
     let stopped = false;
     const refresh = () => { if (!stopped) void load(true); };
     const timer = window.setInterval(refresh, 3500);
@@ -292,7 +292,7 @@ export function ConnectionAssistant() {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [current, load, returnFlow, returnOffer]);
+  }, [current, load, returnFlow, returnOffer, me?.returnBonus?.pending]);
 
   useEffect(() => {
     if (!current || current.status !== "active" || !needsSubscriptionLink(current.category)) return;
@@ -393,7 +393,7 @@ export function ConnectionAssistant() {
     onOpenPayments={() => navigate("/payments?return=%2Fassistant")}
     onOpenReviews={() => navigate("/reviews")}
     onClose={exitToHome} />;
-  if (returnFlow) return <div className="section"><ReturnBonusCard /><button className="btn" type="button" onClick={exitToHome}>{t("assistant.connect.exit")}</button></div>;
+  if (returnFlow) return <div className="section"><ReturnBonusCard returnTo="/assistant" /><button className="btn" type="button" onClick={exitToHome}>{t("assistant.connect.exit")}</button></div>;
 
   if (current && ["blocked", "error"].includes(current.status)) return <div className="assistant assistant--center">
     <h1>{t("returnPlan.inactive.title")}</h1><p className="p">{t("returnPlan.inactive.text")}</p>

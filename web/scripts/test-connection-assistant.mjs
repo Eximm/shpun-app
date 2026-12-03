@@ -79,3 +79,9 @@ if (failures) {
 }
 
 console.log("\nOK: complete connection-assistant route is guarded");
+
+assert("wizard offers return promo before ordinary device checkout", assistant.indexOf('if (returnOffer) return <BonusOpportunityModal') < assistant.indexOf('if (current && isPayable'));
+assert("pending return promo keeps refreshing after external payment", assistant.includes('returnFlow && !me?.returnBonus?.pending'));
+assert("promo payment returns to the wizard", assistant.includes('<ReturnBonusCard returnTo="/assistant" />'));
+assert("active promo has no separate-order confirmation", order.includes('!duplicateNotice.promotional && <div'));
+if (failures) process.exitCode = 1;

@@ -669,7 +669,7 @@ export function ServicesOrder() {
           apiFetch<{ items: Array<{ kind: string }> }>('/promo/opportunities'),
         ]);
         if (services.items.some((item) => ['active', 'pending', 'init'].includes(item.status)) || offers.items.some((item) => item.kind !== 'review_bonus')) {
-          navigate('/home', { replace: true });
+          navigate('/assistant', { replace: true });
           return;
         }
       }

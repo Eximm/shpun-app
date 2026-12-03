@@ -6,7 +6,7 @@ import { useI18n } from "../i18n";
 import { useAccountMoney } from "../money/useAccountMoney";
 import { returnBonusService, renewalCoverage, type ReturnBonusService } from "../returnBonus";
 
-export function ReturnBonusCard() {
+export function ReturnBonusCard({ returnTo = "/home" }: { returnTo?: string }) {
   const { me } = useMe();
   const { t, locale } = useI18n();
   const money = useAccountMoney();
@@ -43,16 +43,16 @@ export function ReturnBonusCard() {
     <div className="card__body">
       <h2 className="h1">{t(bonus.pending ? "returnPlan.pending.title" : active ? "returnPlan.active.title" : "returnPlan.inactive.title", { title: service?.title ?? "" })}</h2>
       {bonus.pending ? <p className="p">{t("returnPlan.pending.text", { percent: bonus.percent, days: bonus.days })}</p> : <>
-        {active && <p className="p">{t("returnPlan.active.text", { date: date ?? t("returnPlan.date_unknown") })}</p>}
+        {active && <p className="p">{t("returnPlan.active.text", { date: date ?? t("returnPlan.date_unknown"), days: bonus.days })}</p>}
         {auto && date && <p className="p">{t("returnPlan.transition", { date, title: next?.title ?? "Flex" })}</p>}
         {auto && coverage && <p className="p">{t(coverage.sufficient ? "returnPlan.covered" : "returnPlan.shortage", { balance: money(me?.balance.amount ?? 0), amount: money(coverage.sufficient ? coverage.amount : coverage.shortage) })}</p>}
         {active && (!auto || !date || !coverage) && <p className="p">{t("returnPlan.renewal_check")}</p>}
         {!active && <p className="p">{t("returnPlan.inactive.text")}</p>}
       </>}
-      <button type="button" className="btn btn--primary" onClick={() => navigate(bonus.pending ? "/payments?return=%2Fhome" : active ? `/services?usi=${service!.userServiceId}&connect=1&assistant=1` : `/services?usi=${service!.userServiceId}`)}>
+      <button type="button" className="btn btn--primary" onClick={() => navigate(bonus.pending ? `/payments?return=${encodeURIComponent(returnTo)}` : active ? `/services?usi=${service!.userServiceId}&connect=1&assistant=1` : `/services?usi=${service!.userServiceId}`)}>
         {t(bonus.pending ? "returnPlan.topup" : active ? "returnPlan.setup" : "returnPlan.open")}
       </button>
-      {active && <button type="button" className="btn btn--soft" onClick={() => navigate("/payments?return=%2Fassistant")}>{t("returnPlan.topup")}</button>}
+      {active && <button type="button" className="btn btn--soft" onClick={() => navigate(`/payments?return=${encodeURIComponent(returnTo)}`)}>{t("returnPlan.topup_balance")}</button>}
     </div>
   </section>;
 }
