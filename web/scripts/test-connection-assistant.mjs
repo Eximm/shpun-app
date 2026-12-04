@@ -35,8 +35,9 @@ assert("push prompt is suppressed inside assistant", authGate.includes("!me?.ret
 /* Email save and verification continuity. */
 assert("assistant reuses the billing-backed email modal", assistant.includes("<EmailVerifyModal"));
 assert("saving email requests a code", assistant.includes('apiFetch("/user/email/send-code"'));
-assert("sent-code state is persisted", assistant.includes("markPendingEmailVerification()") && emailState.includes("localStorage.setItem(EMAIL_CODE_SENT_KEY"));
-assert("changing email clears the old code state", assistant.includes("clearPendingEmailVerification()"));
+assert("sent-code state is persisted per address", assistant.includes("markPendingEmailVerification(clean)") && emailState.includes("localStorage.setItem(sentKey(email)"));
+assert("changing email clears the old code state", assistant.includes("clearPendingEmailVerification(currentEmail)"));
+assert("assistant sends the code to the selected email", assistant.includes('body: { email: clean }') && !assistant.includes('method: "POST", body: {}'));
 assert("email step has back and later exits", assistant.includes("onBack={") && assistant.includes("onLater={snooze}"));
 
 /* Ordering, payment, service creation and subscription readiness. */

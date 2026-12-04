@@ -89,8 +89,8 @@ function permissionLabel(p: string, t: (k: string) => string) {
   return t("profile.push.permission.unsupported");
 }
 
-function getCooldownLeft(): number {
-  return getPendingEmailCooldown();
+function getCooldownLeft(email: string): number {
+  return getPendingEmailCooldown(email);
 }
 
 /* ─── UI primitives ──────────────────────────────────────────────────────── */
@@ -387,7 +387,7 @@ export function EmailVerifyModal({ open, email, onClose, onVerified, onChangeEma
   onLater?: () => void;
   t: (k: string) => string;
 }) {
-  const [state,      setState]      = useState<VerifyModalState>(() => getPendingEmailVerificationAt() > 0 ? "sent" : "idle");
+  const [state,      setState]      = useState<VerifyModalState>(() => getPendingEmailVerificationAt(email) > 0 ? "sent" : "idle");
   const [code,       setCode]       = useState("");
   const [codeError,  setCodeError]  = useState<string | null>(null);
   const [sending,    setSending]    = useState(false);
@@ -398,33 +398,35 @@ export function EmailVerifyModal({ open, email, onClose, onVerified, onChangeEma
 
   useEffect(() => {
     if (!open) return;
-    const left = getCooldownLeft();
+    const left = getCooldownLeft(email);
+    setCode("");
+    setCodeError(null);
     setCooldown(left);
-    setState(getPendingEmailVerificationAt() > 0 ? "sent" : "idle");
+    setState(getPendingEmailVerificationAt(email) > 0 ? "sent" : "idle");
     if (timerRef.current) clearInterval(timerRef.current);
     if (left > 0) {
       timerRef.current = setInterval(() => {
-        const l = getCooldownLeft(); setCooldown(l);
+        const l = getCooldownLeft(email); setCooldown(l);
         if (l <= 0 && timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
       }, 1000);
     }
     return () => { if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; } };
-  }, [open]);
+  }, [open, email]);
 
   useEffect(() => { if (!open) { setCode(""); setCodeError(null); } }, [open]);
   useEffect(() => { if (state === "sent") setTimeout(() => codeInputRef.current?.focus(), 100); }, [state]);
 
-  function handleClose() { if (state === "success") clearPendingEmailVerification(); setCode(""); setCodeError(null); onClose(); }
+  function handleClose() { if (state === "success") clearPendingEmailVerification(email); setCode(""); setCodeError(null); onClose(); }
 
   async function sendCode() {
     if (cooldown > 0 || sending) return;
     setSending(true); setCodeError(null);
     try {
       await apiFetch("/user/email/send-code", { method: "POST", body: { email } });
-      markPendingEmailVerification(); setCooldown(EMAIL_CODE_COOLDOWN_MS / 1000);
+      markPendingEmailVerification(email); setCooldown(EMAIL_CODE_COOLDOWN_MS / 1000);
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => {
-        const l = getCooldownLeft(); setCooldown(l);
+        const l = getCooldownLeft(email); setCooldown(l);
         if (l <= 0 && timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
       }, 1000);
       setState("sent"); setCode("");
@@ -438,7 +440,7 @@ export function EmailVerifyModal({ open, email, onClose, onVerified, onChangeEma
     setConfirming(true); setCodeError(null);
     try {
       await apiFetch("/user/email/confirm", { method: "POST", body: { email, code: trimmed } });
-      clearPendingEmailVerification(); setState("success"); onVerified();
+      clearPendingEmailVerification(email); setState("success"); onVerified();
     } catch (e: any) {
       const errCode = e?.code ?? e?.data?.error ?? "";
       setCodeError(errCode === "invalid_code" ? t("profile.email.verify.error.invalid_code") : t("profile.email.verify.error.confirm"));
@@ -777,6 +779,13 @@ export function Profile() {
     try {
       const resp = await apiFetch<UserEmailResponse>("/user/email", { method: "PUT", body: { email: clean } }) as any;
       if (resp?.ok) {
+        if (resp.emailVerified === true) {
+          setEmailModal(false);
+          await loadEmail();
+          await refetch();
+          showToast(t("profile.email.verify.success.title"));
+          return;
+        }
         setEmailJustAdded(clean);
         setVerifyEmail(clean);
         setEmailSaved(true);
@@ -969,7 +978,9 @@ export function Profile() {
   const personalPhoneView = savedPhone || "—";
   const pushEnabled       = pushState.permission === "granted" && pushState.hasSubscription && !pushState.disabledByUser;
   const pushPermText      = permissionLabel(String(pushState.permission), t);
-  const codePending       = getPendingEmailVerificationAt() > 0 && emailVerified !== true;
+  const verificationEmail = verifyEmail || email;
+  const verificationEntry = emails.find((entry) => entry.email === verificationEmail);
+  const codePending       = getPendingEmailVerificationAt(verificationEmail) > 0 && verificationEntry?.emailVerified !== true;
   const displayName       = personalNameView !== "—" ? personalNameView : authLoginText || loginText || "—";
   const initials          = displayName.trim().split(/\s+/).map((w: string) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
 
@@ -1309,7 +1320,7 @@ export function Profile() {
         </div>
       </Modal>
 
-      <EmailVerifyModal open={verifyModal} email={verifyEmail || email} onClose={() => setVerifyModal(false)} onVerified={() => { void loadEmail(); }} t={t} />
+      <EmailVerifyModal open={verifyModal} email={verifyEmail || email} onClose={() => setVerifyModal(false)} onVerified={() => { void loadEmail(); void refetch(); }} t={t} />
 
       <Modal open={pwaGuideOpen} title={t(`profile.pwa.guide.${pwaGuide}.title`)} onClose={() => setPwaGuideOpen(false)} closeLabel={t("profile.modal.close")}>
         <p className="p">{t(`profile.pwa.guide.${pwaGuide}.text`)}</p>

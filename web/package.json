@@ -17,7 +17,7 @@
     "test:attachment-open": "node scripts/test-attachment-open.mjs",
     "test:referral-analytics-ui": "node scripts/test-referral-analytics-ui.mjs",
     "test:returning-customer": "node scripts/test-returning-customer.mjs",
-    "test:connection-assistant": "node scripts/test-connection-assistant.mjs",
+    "test:connection-assistant": "node scripts/test-connection-assistant.mjs && node scripts/test-email-verification.mjs",
     "test:flex-qr-discoverability": "node scripts/test-flex-qr-discoverability.mjs",
     "test:flex-primary-import": "node scripts/test-flex-primary-import.mjs",
     "test:legal-docs": "node scripts/test-legal-docs.mjs",

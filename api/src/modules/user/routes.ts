@@ -170,12 +170,12 @@ async function readUserEmails(sessionId: string): Promise<Array<{
     method: "GET", query: { limit: 100, offset: 0 },
   });
   if (!r.ok) throw new Error("shm_email_get_failed");
-  const rows = Array.isArray(r.json?.data) ? r.json.data : [r.json?.data ?? r.json];
+  const rows: any[] = Array.isArray(r.json?.data) ? r.json.data : [r.json?.data ?? r.json];
   return rows.flatMap((row: any) => {
     const email = extractEmailFromPayload(row);
     if (!email) return [];
     return [{ email, emailVerified: extractEmailVerifiedFromPayload(row) }];
-  });
+  }).sort((a, b) => Number(b.emailVerified === true) - Number(a.emailVerified === true));
 }
 
 async function markOnboardingStep(sessionId: string, step: string) {
@@ -380,20 +380,12 @@ export async function userRoutes(app: FastifyInstance) {
     const emailRes = await shmSetUserEmail(s.shmSessionId, email);
     const emailMsg = extractShmMessage(emailRes.json);
 
-    if (!emailRes.ok) {
-      return reply.code(isAlreadyInUseMessage(emailMsg) ? 409 : emailRes.status || 502).send({
+    if (!emailRes.ok && !isAlreadyInUseMessage(emailMsg)) {
+      return reply.code(emailRes.status || 502).send({
         ok: false,
-        error: isAlreadyInUseMessage(emailMsg) ? "email_already_used" : "shm_email_set_failed",
+        error: "shm_email_set_failed",
         message: emailMsg || null,
         shm: { status: emailRes.status },
-      });
-    }
-
-    if (isAlreadyInUseMessage(emailMsg)) {
-      return reply.code(409).send({
-        ok: false,
-        error: "email_already_used",
-        message: emailMsg,
       });
     }
 
@@ -401,6 +393,9 @@ export async function userRoutes(app: FastifyInstance) {
       const savedEmail = (await readUserEmails(s.shmSessionId)).find((entry) => entry.email === email);
 
       if (!savedEmail) {
+        if (isAlreadyInUseMessage(emailMsg)) {
+          return reply.code(409).send({ ok: false, error: "email_already_used" });
+        }
         return reply.code(409).send({ ok: false, error: "email_not_saved" });
       }
 

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
-    "test:email": "tsx --test src/shared/utils/email.test.ts src/modules/emailValidation/routes.test.ts",
+    "test:email": "tsx --test src/shared/utils/email.test.ts src/modules/emailValidation/routes.test.ts src/modules/user/email.test.ts",
     "test:auth-reset": "tsx --test src/modules/auth/passwordResetCompatibility.test.ts",
     "test:referral": "tsx --test src/shared/linkdb/referralAliasesRepo.test.ts src/modules/auth/referralRegistration.test.ts src/modules/auth/telegramFallback.test.ts",
     "test:referral-analytics": "tsx --test src/modules/referrals/analytics.test.ts",

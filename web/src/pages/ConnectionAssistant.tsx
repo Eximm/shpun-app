@@ -118,13 +118,13 @@ function AssistantEmailGate({
 
   useEffect(() => {
     const nextEmail = email.trim();
-    if (!nextEmail || nextEmail === currentEmail) return;
+    if (!nextEmail) return;
     setCurrentEmail(nextEmail);
     setDraft(nextEmail);
     setEditingEmail(false);
     setVerifyOpen(true);
     try { sessionStorage.setItem(EMAIL_KEY, nextEmail); } catch { /* ignore */ }
-  }, [email, currentEmail]);
+  }, [email]);
 
   async function saveEmail() {
     const clean = draft.trim().toLowerCase();
@@ -137,16 +137,21 @@ function AssistantEmailGate({
     setSaving(true);
     setError(null);
     try {
-      if (clean !== currentEmail) clearPendingEmailVerification();
-      await apiFetch("/user/email", { method: "PUT", body: { email: clean } });
+      if (clean !== currentEmail) clearPendingEmailVerification(currentEmail);
+      const saved = await apiFetch<{ emailVerified?: boolean }>("/user/email", { method: "PUT", body: { email: clean } });
+      if (saved.emailVerified === true) {
+        clearPendingEmailVerification(clean);
+        onVerified();
+        return;
+      }
       setCurrentEmail(clean);
       setEditingEmail(false);
       try { sessionStorage.setItem(EMAIL_KEY, clean); } catch { /* ignore */ }
       try {
-        await apiFetch("/user/email/send-code", { method: "POST", body: {} });
-        markPendingEmailVerification();
+        await apiFetch("/user/email/send-code", { method: "POST", body: { email: clean } });
+        markPendingEmailVerification(clean);
       } catch {
-        clearPendingEmailVerification();
+        clearPendingEmailVerification(clean);
       }
       await onEmailSaved();
       setVerifyOpen(true);
@@ -218,7 +223,7 @@ function AssistantEmailGate({
           onVerified();
         }}
         onChangeEmail={() => {
-          clearPendingEmailVerification();
+          clearPendingEmailVerification(currentEmail);
           setVerifyOpen(false);
           setEditingEmail(true);
           setDraft(currentEmail);
