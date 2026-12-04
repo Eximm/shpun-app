@@ -5,11 +5,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-let emails = [
+let emails: Array<Record<string, unknown>> = [
   { email: "original@mail.ru", email_verified: 0, is_primary: 1 },
   { email: "confirmed@gmail.com", email_verified: 1, is_primary: 0 },
 ];
 const sends: string[] = [];
+let orders = 0;
+let emailsAvailable = true;
+let existingServices: any[] = [];
+const emailLimits: number[] = [];
 const shm = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -17,7 +21,15 @@ const shm = createServer(async (req, res) => {
   const data = body ? JSON.parse(body.startsWith("{") ? body : "{}") : {};
   res.setHeader("content-type", "application/json");
   if (url.pathname.endsWith("/v1/user/email")) {
-    if (req.method === "GET") return res.end(JSON.stringify({ data: emails }));
+    if (req.method === "GET") {
+      if (!emailsAvailable) {
+        res.statusCode = 503;
+        return res.end(JSON.stringify({ error: "unavailable" }));
+      }
+      const limit = Number(url.searchParams.get("limit") || 1);
+      emailLimits.push(limit);
+      return res.end(JSON.stringify({ data: emails.slice(0, limit) }));
+    }
     if (req.method === "PUT") {
       return res.end(JSON.stringify({ msg: "already in use" }));
     }
@@ -33,17 +45,35 @@ const shm = createServer(async (req, res) => {
   if (url.pathname.endsWith("/v1/user")) {
     return res.end(JSON.stringify({ data: [{ user_id: 1844, login: "original@mail.ru" }] }));
   }
-  res.end(JSON.stringify({ ok: 1, data: { onboarding: { step_email: 1, step_password: 1 } } }));
+  if (url.pathname.endsWith("/v1/user/service")) {
+    return res.end(JSON.stringify({ data: existingServices }));
+  }
+  if (url.pathname.endsWith("/v1/service/order")) {
+    if (req.method === "GET") {
+      return res.end(JSON.stringify({ data: [{
+        service_id: 70, name: "Flex TEST", category: "remnawave", cost: 0, period: "3d", config: { trial: 1 },
+      }] }));
+    }
+    orders++;
+    return res.end(JSON.stringify({ data: { user_service_id: 500, service_id: 70, status: "ACTIVE" } }));
+  }
+  res.end(JSON.stringify({
+    ok: 1, data: { onboarding: { step_email: 1, step_password: 1 } },
+    return_bonus: { pending: 0 }, first_pay: {}, return_offer: {},
+    settings: { trialRequireVerifiedEmail: true },
+  }));
 });
 await new Promise<void>((resolve) => shm.listen(0, "127.0.0.1", resolve));
 process.env.SHM_BASE = `http://127.0.0.1:${(shm.address() as import("node:net").AddressInfo).port}/shm/`;
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "shpun-email-selection-"));
 const Fastify = (await import("fastify")).default;
 const { userRoutes } = await import("./routes.js");
+const { servicesRoutes } = await import("../services/routes.js");
 const { putSession } = await import("../../shared/session/sessionStore.js");
 putSession("email-test", { shmSessionId: "shm-test", shmUserId: 1844, createdAt: Date.now() });
 const app = Fastify();
 await app.register(userRoutes, { prefix: "/api" });
+await app.register(servicesRoutes, { prefix: "/api" });
 const headers = { "x-app-sid": "email-test" };
 
 test.after(async () => {
@@ -102,4 +132,68 @@ test("the selected address receives its code and confirmation updates the profil
   const me = await app.inject({ method: "GET", url: "/api/me", headers });
   assert.equal(me.json().profile.email, "new@gmail.com");
   assert.equal(me.json().profile.emailVerified, true);
+});
+
+const trialOrder = (sid = "email-test") => app.inject({
+  method: "PUT", url: "/api/services/order", headers: { "x-app-sid": sid }, payload: { service_id: 70 },
+});
+
+test("Flex TEST accepts a confirmed secondary email through the real order route", async () => {
+  emails = [
+    { email: "original@mail.ru", email_verified: 0, is_primary: 1 },
+    { email: "confirmed@gmail.com", email_verified: 1, is_primary: 0 },
+  ];
+  const before = orders;
+  const response = await trialOrder();
+  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(response.json().item.serviceId, 70);
+  assert.equal(orders, before + 1);
+  assert.ok(emailLimits.every((limit) => limit > 1), "all email checks must read secondary addresses");
+});
+
+test("an unverified email or an unavailable email check still blocks Flex TEST", async () => {
+  emails = [{ email: "original@mail.ru", email_verified: 0, is_primary: 1 }];
+  const before = orders;
+  const unverified = await trialOrder();
+  assert.equal(unverified.statusCode, 403);
+  assert.equal(unverified.json().error, "trial_email_verification_required");
+  emailsAvailable = false;
+  const unavailable = await trialOrder();
+  assert.equal(unavailable.statusCode, 403);
+  assert.equal(unavailable.json().error, "trial_email_verification_required");
+  emailsAvailable = true;
+  assert.equal(orders, before);
+});
+
+test("trial eligibility keeps legacy confirmation flags and rejects missing or unacceptable addresses", async () => {
+  putSession("email-legacy", { shmSessionId: "shm-legacy", shmUserId: 1845, createdAt: Date.now() });
+  const before = orders;
+  emails = [
+    { email: "original@mail.ru", email_verified: 0, is_primary: 1 },
+    { email: "confirmed@gmail.com", emailVerified: "true", is_primary: 0 },
+  ];
+  assert.equal((await trialOrder("email-legacy")).statusCode, 200);
+  assert.equal(orders, before + 1);
+  emails = [{ email: "someone@unlisted.example", verified: "yes", is_primary: 0 }];
+  const unacceptable = await trialOrder();
+  assert.equal(unacceptable.statusCode, 403);
+  assert.equal(unacceptable.json().error, "trial_email_unacceptable");
+  emails = [];
+  const missing = await trialOrder();
+  assert.equal(missing.statusCode, 403);
+  assert.equal(missing.json().error, "trial_email_verification_required");
+  assert.equal(orders, before + 1);
+});
+
+test("confirmed email does not bypass the existing-trial restriction", async () => {
+  emails = [{ email: "confirmed@gmail.com", email_verified: 1, is_primary: 0 }];
+  existingServices = [{
+    user_service_id: 501, service_id: 70, status: "ACTIVE",
+    service: { service_id: 70, name: "Flex TEST", category: "remnawave", cost: 0, period: "3d", config: { trial: 1 } },
+  }];
+  const before = orders;
+  const response = await trialOrder();
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.json().error, "trial_already_used");
+  assert.equal(orders, before);
 });

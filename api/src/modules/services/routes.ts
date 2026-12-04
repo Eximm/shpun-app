@@ -9,7 +9,6 @@ import {
   shmShpunAppPromoOpportunities,
   shmDeleteUserService,
   shmGetServiceOrder,
-  shmGetUserEmail,
   shmGetUserServices,
   shmShpunAppConnectGet,
   shmShpunAppOrderRulesGet,
@@ -40,6 +39,7 @@ import {
 
 import { listServiceCategories } from "../../shared/linkdb/serviceCategoriesRepo.js";
 import { validateRegistrationEmailBasic } from "../../shared/utils/email.js";
+import { readCurrentEmail as readTrialEmailState } from "../../shared/shm/userEmail.js";
 import {
   remnawaveDeleteUserHwidDevice,
   remnawaveGetUserHwidDevices,
@@ -1848,61 +1848,4 @@ export async function servicesRoutes(app: FastifyInstance) {
     const categories = listServiceCategories({ includeHidden: false });
     return reply.send({ ok: true, items: categories });
   });
-}
-
-function extractEmailFromPayload(payload: any): string | null {
-  const candidates = [
-    payload?.email,
-    payload?.data?.email,
-    payload?.data?.[0]?.email,
-    payload?.data?.[0]?.login2,
-  ];
-  for (const value of candidates) {
-    const email = String(value ?? "").trim().toLowerCase();
-    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return email;
-  }
-  return null;
-}
-
-function extractEmailVerifiedFromPayload(payload: any): boolean | null {
-  const candidates = [
-    payload?.email_verified,
-    payload?.emailVerified,
-    payload?.verified,
-    payload?.is_verified,
-    payload?.isVerified,
-    payload?.email_confirmed,
-    payload?.emailConfirmed,
-    payload?.data?.email_verified,
-    payload?.data?.emailVerified,
-    payload?.data?.verified,
-    payload?.data?.is_verified,
-    payload?.data?.isVerified,
-    payload?.data?.email_confirmed,
-    payload?.data?.emailConfirmed,
-    payload?.data?.[0]?.email_verified,
-    payload?.data?.[0]?.emailVerified,
-    payload?.data?.[0]?.verified,
-    payload?.data?.[0]?.is_verified,
-    payload?.data?.[0]?.isVerified,
-    payload?.data?.[0]?.email_confirmed,
-    payload?.data?.[0]?.emailConfirmed,
-  ];
-  for (const value of candidates) {
-    if (value === undefined || value === null || value === "") continue;
-    return boolFromAny(value, false);
-  }
-  return null;
-}
-
-async function readTrialEmailState(shmSessionId: string): Promise<{
-  email: string | null;
-  emailVerified: boolean | null;
-}> {
-  const r = await shmGetUserEmail(shmSessionId);
-  if (!r.ok) throw new Error("shm_email_get_failed");
-  return {
-    email: extractEmailFromPayload(r.json),
-    emailVerified: extractEmailVerifiedFromPayload(r.json),
-  };
 }

@@ -344,7 +344,7 @@ export async function shmGetMe(sessionId: string) {
 export async function shmGetUserEmail(sessionId: string) {
   return await shmFetch<any>(sessionId, 'v1/user/email', {
     method: 'GET',
-    query: { limit: 1, offset: 0 },
+    query: { limit: 100, offset: 0 },
   })
 }
 

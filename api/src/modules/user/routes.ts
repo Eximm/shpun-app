@@ -1,4 +1,4 @@
-﻿// api/src/modules/user/routes.ts
+// api/src/modules/user/routes.ts
 
 import type { FastifyInstance } from "fastify";
 import { clientIpFromRequest } from "../../shared/http/clientIpContext.js";
@@ -22,6 +22,7 @@ import {
   validateRegistrationEmailBasic,
 } from "../../shared/utils/email.js";
 import { recordSupportNotifyRecipient } from "../support/notifyRepo.js";
+import { readCurrentEmail, readUserEmails } from "../../shared/shm/userEmail.js";
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -39,33 +40,6 @@ function toNum(v: any, fallback = 0): number {
 
 function normalizeEmail(input: any): string {
   return String(input ?? "").trim().toLowerCase();
-}
-
-function extractEmailFromPayload(payload: any): string | null {
-  const candidates = [
-    payload?.email,
-    payload?.data?.email,
-    payload?.data?.[0]?.email,
-    payload?.data?.[0]?.login2,
-  ];
-  for (const v of candidates) {
-    const s = String(v ?? "").trim().toLowerCase();
-    if (s && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return s;
-  }
-  return null;
-}
-
-function extractEmailVerifiedFromPayload(payload: any): boolean | null {
-  const candidates = [
-    payload?.email_verified,
-    payload?.data?.email_verified,
-    payload?.data?.[0]?.email_verified,
-  ];
-  for (const v of candidates) {
-    if (v === undefined || v === null || v === "") continue;
-    return v === 1 || v === "1" || v === true;
-  }
-  return null;
 }
 
 function extractShmMessage(payload: any): string {
@@ -152,30 +126,6 @@ async function fetchTelegramUser(sessionId: string) {
   const r = await shmFetch<any>(sessionId, "v1/telegram/user", { method: "GET" });
   if (!r.ok) return null;
   return r.json ?? null;
-}
-
-async function readCurrentEmail(sessionId: string): Promise<{
-  email: string | null;
-  emailVerified: boolean | null;
-}> {
-  const emails = await readUserEmails(sessionId);
-  return emails[0] ?? { email: null, emailVerified: null };
-}
-
-async function readUserEmails(sessionId: string): Promise<Array<{
-  email: string;
-  emailVerified: boolean | null;
-}>> {
-  const r = await shmFetch<any>(sessionId, "v1/user/email", {
-    method: "GET", query: { limit: 100, offset: 0 },
-  });
-  if (!r.ok) throw new Error("shm_email_get_failed");
-  const rows: any[] = Array.isArray(r.json?.data) ? r.json.data : [r.json?.data ?? r.json];
-  return rows.flatMap((row: any) => {
-    const email = extractEmailFromPayload(row);
-    if (!email) return [];
-    return [{ email, emailVerified: extractEmailVerifiedFromPayload(row) }];
-  }).sort((a, b) => Number(b.emailVerified === true) - Number(a.emailVerified === true));
 }
 
 async function markOnboardingStep(sessionId: string, step: string) {
