@@ -1,5 +1,7 @@
 // FILE: web/src/pages/Payments.tsx
 
+import { PaymentNotices, usePaymentNotices } from "../shared/notices/PaymentNotices";
+import type { NoticeContent } from "../shared/notices/paymentNoticeModel";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { refetchMe } from "../app/auth/useMe";
@@ -198,8 +200,8 @@ function saveStoredReceiptHashes(set: Set<string>) {
 
 /* ─── RequisitesModal ───────────────────────────────────────────────────── */
 
-function RequisitesModal({ open, onClose, amountNumber, onSuccess }: {
-  open: boolean; onClose: () => void; amountNumber: number | null; onSuccess: () => void;
+function RequisitesModal({ open, onClose, amountNumber, onSuccess, notices }: {
+  open: boolean; onClose: () => void; amountNumber: number | null; onSuccess: () => void; notices: NoticeContent[];
 }) {
   const { t } = useI18n();
 
@@ -307,6 +309,7 @@ function RequisitesModal({ open, onClose, amountNumber, onSuccess }: {
             <button className="btn modal__close" onClick={onClose} aria-label={t("common.close")} type="button">✕</button>
           </div>
           <div className="modal__content">
+            <PaymentNotices items={notices} placement="requisites" />
             <div style={{ background: "rgba(255,77,109,0.09)", border: "1px solid rgba(255,77,109,0.28)", borderRadius: 12, padding: "12px 14px", marginBottom: 16 }}>
               <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>⚠️ {t("payments.card_page.receipt_required")}</div>
               <div style={{ fontSize: 13, opacity: 0.85, lineHeight: 1.5 }}>{t("payments.card_page.receipt_required_text")}</div>
@@ -375,6 +378,7 @@ function RequisitesModal({ open, onClose, amountNumber, onSuccess }: {
 
 export function Payments() {
   const { t } = useI18n();
+  const notices = usePaymentNotices();
   const location = useLocation();
   const navigate = useNavigate();
   const paymentQuery = useMemo(() => new URLSearchParams(location.search), [location.search]);
@@ -492,6 +496,7 @@ export function Payments() {
   /* ── Render ── */
   return (
     <div className="section payments-page">
+      <PaymentNotices items={notices} placement="top" />
 
       {returnPath && (
         <div className="assistant-return">
@@ -612,6 +617,7 @@ export function Payments() {
         </div>
       </div>
 
+      <PaymentNotices items={notices} placement="methods" />
       {/* ── Способы оплаты — вариант Б: левая полоса ── */}
       <div className="card payments-methods-card">
         <div className="card__body" style={{ padding: "12px 14px" }}>
@@ -741,6 +747,7 @@ export function Payments() {
       </div>
 
       <RequisitesModal
+        notices={notices}
         open={reqModal}
         onClose={() => setReqModal(false)}
         amountNumber={amountNumber}
