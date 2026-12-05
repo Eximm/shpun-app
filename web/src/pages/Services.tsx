@@ -475,23 +475,28 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
         </div>
       </button>
 
-      {canConnect && !expanded && (
-        <div className="svc-row__quickConnect">
-          <button className="btn btn--primary" type="button" onClick={onToggleConnect}>
-            {quickConnectLabel(s, t)}
-          </button>
-        </div>
-      )}
-
-      {/* Действия */}
-      {mobileKey && !connectOpen && (
+      {mobileKey && (
         <div className="svc-row__plusHint">
           <span className="svc-row__plusHintIcon" aria-hidden="true">📶</span>
           <p>{t("services.flex_plus.inside_hint")}</p>
         </div>
       )}
+      {canConnect && !(assistantMode && connectOpen) && (
+        <div className="svc-row__quickConnect">
+          <button className="btn btn--primary" type="button" onClick={onToggleConnect}>
+            {connectOpen ? t("services.connect.hide") : quickConnectLabel(s, t)}
+          </button>
+        </div>
+      )}
+
+      {/* Действия */}
       {expanded && (
         <div className="svc-row__details" style={{ padding: "0 12px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
+          {!isChild && canStopStatus(s.status) && (
+            <button className="btn" onClick={() => onAskStop(s)} type="button" style={{ width: "100%", fontSize: 11, color: "rgba(255,255,255,.40)", borderColor: "rgba(255,255,255,.08)" }}>
+              🛑 {t("services.stop.button")}
+            </button>
+          )}
           {s.descr?.trim() && <ServiceNote>{s.descr}</ServiceNote>}
 
           {isChild && (
@@ -508,11 +513,6 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
             </div>
           )}
 
-          {s.status === "active" && !(assistantMode && connectOpen) && (
-            <button className="btn btn--primary" onClick={onToggleConnect} disabled={!canConnect} type="button" style={{ width: "100%", fontWeight: 800 }}>
-              {connectOpen ? t("services.connect.hide") : t("services.connect.button")}
-            </button>
-          )}
           {s.status === "not_paid" && (
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
               <button className="btn btn--primary" onClick={() => go(payUrl)} type="button">💳 {t("services.pay")}</button>
@@ -537,11 +537,6 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
 
           {connectOpen && canConnect && <ConnectInline kind={kind} service={s} mobileKey={mobileKey} onDone={onRefresh} t={t} />}
 
-          {!isChild && canStopStatus(s.status) && (
-            <button className="btn" onClick={() => onAskStop(s)} type="button" style={{ width: "100%", fontSize: 11, color: "rgba(255,255,255,.40)", borderColor: "rgba(255,255,255,.08)" }}>
-              🛑 {t("services.stop.button")}
-            </button>
-          )}
           {!isChild && canDeleteStatus(s.status) && (
             <button className="btn btn--danger" onClick={() => onAskDelete(s)} type="button" style={{ width: "100%" }}>
               🗑️ {t("services.delete.button")}
