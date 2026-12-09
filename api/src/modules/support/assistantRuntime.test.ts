@@ -107,11 +107,43 @@ test("staff request works without any prerequisite and even with assistant disab
   } finally { process.env.SUPPORT_ASSISTANT_ENABLED = "true"; }
 });
 test("failed steps, uncertain context and unknown questions immediately go to a person", async () => {
-  for (const text of ["не помогло", "нужен сотрудник", "Amnezia не работает", "лимит устройств", "RU-сервер не работает", "не заработало", "вопрос про оплату"]) {
+  for (const text of ["не помогло", "нужен сотрудник", "Amnezia не работает", "лимит устройств", "не заработало", "вопрос про оплату"]) {
     const t = await create(text);
     assert.equal(t.assistant?.mode, "staff", text);
     assert.equal(t.messages.length, 2);
   }
+});
+
+test("December escalations receive useful guidance without claiming account checks", async () => {
+  const cases: Array<[string,string,RegExp]> = [
+    ['можно ли как то поставить впн на пс5?', 'console_router', /OpenWrt/],
+    ['Как добавить деньги с бонусного счета на основной?', 'bonus_usage', /переводить.*не нужно/],
+    ['Не приходит код на mail.ru, не могу подтвердить профиль', 'email_confirmation', /Спам/],
+    ['Я пополнил, но в Happ на ПК осталось «Подписка отключена»', 'renewal_client_status', /Если она уже активна/],
+    ['не могу купить флекс деньги есть пишет не получилось попробуйте позже', 'existing_service_order', /раздел «Услуги»/],
+    ['Flex через HAPP, некоторое кол-во стран не работает совсем', 'server_selection', /какой именно вариант/],
+    ['На компьютере Windows v2RayTun PROXY, страна не соответствует', 'v2ray_tunnel_mode', /TUNNEL/],
+    ['Не открывается оплата', 'payment_page', /кнопка не реагирует/],
+    ['Почему заблокирована услуга?', 'service_blocked', /Где именно/],
+    ['RU-сервер не работает', 'server_selection', /сервер/],
+  ];
+  for(const [question,scenario,expected] of cases) {
+    const t = await create(question);
+    assert.equal(t.assistant?.mode, 'active', question);
+    assert.ok(readAssistantState(t.id)?.sentScenarios.includes(scenario), question);
+    assert.match(t.messages.at(-1)!.text, expected);
+    assert.doesNotMatch(t.messages.at(-1)!.text, /Проверили ваш|Вижу, что у вас|до 50%|12 ноября|РКН/);
+    assert.equal(t.status, 'waiting_staff');
+  }
+});
+
+test("new guidance still yields immediately to a person and failed checks", async () => {
+  const t = await create('Не приходит код на mail.ru, не могу подтвердить профиль');
+  next(t.id, 'Почта верная, проверил спам, не помогло');
+  assert.equal(readAssistantState(t.id)?.mode, 'staff');
+  const console = await create('Хочу установить VPN на PS5, нужен оператор');
+  assert.equal(console.assistant?.mode, 'staff');
+  assert.doesNotMatch(console.messages.at(-1)!.text, /пакетом «Шпунь»/);
 });
 test("attachments go to staff; no attempt to pretend to read an image", async () => {
   const t = await create();

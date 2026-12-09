@@ -47,3 +47,19 @@ test("unknown request escalates; closed and partnership tickets are excluded", (
     assert.deepEqual(suggestSupportReply({ ...ticket("Happ Windows нет интернета"), ...change } as TicketWithMessages).suggestions, []);
   }
 });
+
+test("specific guidance outranks generic payment and legacy-client keywords", () => {
+  for(const [text,id] of [
+    ['Оплатил, а в Happ осталось «Подписка отключена»','renewal_client_status'],
+    ['На пк v2raytun proxy показывает мое географическое положение','v2ray_tunnel_mode'],
+    ['Happ хистерия 2 только автовыбор, нужно только через Франкфурт','server_selection'],
+    ['Могу оплатить бонусами, как перевести на основной баланс?','bonus_usage'],
+  ]) {
+    const result=suggestSupportReply(ticket(text!));
+    assert.equal(result.suggestions[0]?.id,id,text);
+    assert.equal(result.needsOperator,false,text);
+  }
+  // Do not recommend a router solely because a complaint mentions a PS5.
+  assert.notEqual(suggestSupportReply(ticket('PS5 списали деньги')).suggestions[0]?.id,'console_router');
+  assert.notEqual(suggestSupportReply(ticket('Код не приходит в Telegram')).suggestions[0]?.id,'email_confirmation');
+});

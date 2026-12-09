@@ -20,8 +20,12 @@ export function suggestSupportReply(ticket: TicketWithMessages) {
   const matches = knowledge.scenarios.filter(s =>
     s.triggers.every(group => group.some(trigger => text.includes(normalize(trigger)))));
   const priority = ["operator", "repeat_failure", "windows_clean_install", "subscription_incident"];
+  // Specific resolved cases must win over generic payment, legacy-client and
+  // screenshot keywords. They do not themselves require an operator.
+  const order = [...priority, "renewal_client_status", "v2ray_tunnel_mode", "server_selection",
+    "console_router", "bonus_usage", "email_confirmation", "existing_service_order", "payment_page", "service_blocked"];
   matches.sort((a, b) => {
-    const rank = (id: string) => { const i = priority.indexOf(id); return i < 0 ? priority.length : i; };
+    const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
     return rank(a.id) - rank(b.id) || b.triggers.length - a.triggers.length;
   });
   return { ...base,

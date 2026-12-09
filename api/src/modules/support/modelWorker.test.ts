@@ -146,3 +146,32 @@ test("a quote tied to the wrong message cannot become learned knowledge",async()
  worker.queueModelLearning();await worker.processSupportModelJob();
  assert.equal(learning.getLearnedCase(item.id)?.status,'draft');
 });
+
+test("model receives reviewed PS5 guidance and verifies it without a learned card",async()=>{
+ let sawGuidance=false,checked=false;
+ provider.setSupportModelTransport(async body=>{
+  const system=String((body.messages as any[])[0].content),data=JSON.parse((body.messages as any[])[1].content);
+  if(system.includes('независимый')) {
+   checked=data.sources.some((s:any)=>s.answer.includes('OpenWrt'));
+   return envelope({safe:true,reason:'Общая рекомендация, совместимость уточняется'});
+  }
+  sawGuidance=data.curated_sources.some((s:any)=>s.id==='console_router');
+  return envelope({action:'reply',reply:'Для PS5 можно использовать роутер с OpenWrt и пакетом «Шпунь». Какая у вас модель роутера?',used_case_ids:[],used_guidance_ids:['console_router'],question_only:false,reason:'Проверенная рекомендация поддержки'});
+ });
+ process.env.SUPPORT_ASSISTANT_ENABLED='true';
+ const t=await service.createTicket({userId:++uid,source:'app',categoryKey:'connection',text:'Можно поставить впн на пс5?'});
+ await worker.processSupportModelJob();
+ const result=service.getUserTicket(t.id,t.userId)!;
+ assert.equal(sawGuidance,true);assert.equal(checked,true);
+ assert.equal(result.assistant?.mode,'active');assert.match(result.messages.at(-1)!.text,/OpenWrt/);
+ assert.equal((linkDb.prepare('SELECT COUNT(*) n FROM support_learning_uses WHERE ticket_id=?').get(t.id) as any).n,0);
+});
+
+test("invented guidance IDs do not authorize model advice",async()=>{
+ provider.setSupportModelTransport(async()=>envelope({action:'reply',reply:'Используйте неизвестную настройку подключения.',used_case_ids:[],used_guidance_ids:['invented'],question_only:false,reason:'Нет настоящего источника'}));
+ process.env.SUPPORT_ASSISTANT_ENABLED='true';
+ const t=await service.createTicket({userId:++uid,source:'app',categoryKey:'connection',text:'Можно поставить впн на пс5?'});
+ await worker.processSupportModelJob();
+ const result=service.getUserTicket(t.id,t.userId)!;
+ assert.equal(result.assistant?.mode,'staff');assert.doesNotMatch(result.messages.at(-1)!.text,/неизвестную настройку/);
+});

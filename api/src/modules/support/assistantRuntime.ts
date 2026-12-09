@@ -99,7 +99,7 @@ export function runSupportAssistant(repo: TicketRepository, ticketId: number, fo
     } else if (!chosen || result.needsOperator) reason = "needs_staff";
     else {
       scenario = chosen.id;
-      if (["amnezia", "ru_servers", "device_limit", "iphone_app_store", "review", "resolved", "windows_clean_install", "payment_context"].includes(scenario)) {
+      if (["amnezia", "device_limit", "iphone_app_store", "review", "resolved", "windows_clean_install", "payment_context"].includes(scenario)) {
         reason = "requires_verified_context";
         text = say("needChecks");
       } else if (state.replies >= 2 || state.sentScenarios.includes(scenario)) { reason = "steps_exhausted"; text = say("exhausted"); }
