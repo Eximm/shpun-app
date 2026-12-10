@@ -3,6 +3,7 @@
 import type { FastifyInstance } from 'fastify'
 
 import { adminRoutes } from "../../modules/admin/routes.js";
+import { socialLinkRoutes } from "../../modules/auth/socialLinks.js";
 import { paymentNoticeRoutes } from "../../modules/paymentNotices/routes.js";
 import { appearanceRoutes } from "../../modules/appearance/routes.js";
 import { authRoutes } from '../../modules/auth/routes.js'
@@ -28,6 +29,7 @@ export async function registerRoutes(app: FastifyInstance) {
     async (api) => {
       await authRoutes(api)
       await userRoutes(api)
+      await socialLinkRoutes(api)
       await servicesRoutes(api)
       await paymentsRoutes(api)
       await activityRoutes(api)

@@ -9,6 +9,8 @@ let emails: Array<Record<string, unknown>> = [
   { email: "original@mail.ru", email_verified: 0, is_primary: 1 },
   { email: "confirmed@gmail.com", email_verified: 1, is_primary: 0 },
 ];
+let allowEmailWrites = false;
+let emailWrites = 0;
 const sends: string[] = [];
 let orders = 0;
 let emailsAvailable = true;
@@ -30,7 +32,18 @@ const shm = createServer(async (req, res) => {
       emailLimits.push(limit);
       return res.end(JSON.stringify({ data: emails.slice(0, limit) }));
     }
+    if (req.method === "DELETE") {
+      const email = url.searchParams.get("email");
+      emails = emails.filter(row => row.email !== email);
+      return res.end(JSON.stringify({ msg: "Successful" }));
+    }
     if (req.method === "PUT") {
+      emailWrites++;
+      if (allowEmailWrites) {
+        await new Promise(resolve => setTimeout(resolve, 40));
+        emails.push({ email: data.email, email_verified: 0 });
+        return res.end(JSON.stringify({ msg: "Successful" }));
+      }
       return res.end(JSON.stringify({ msg: "already in use" }));
     }
     if (req.method === "POST") {
@@ -196,4 +209,59 @@ test("confirmed email does not bypass the existing-trial restriction", async () 
   assert.equal(response.statusCode, 409);
   assert.equal(response.json().error, "trial_already_used");
   assert.equal(orders, before);
+});
+
+
+test("three-address limit preserves existing addresses and allows idempotent saves", async () => {
+  allowEmailWrites = true;
+  emails = ["one@gmail.com", "two@mail.ru", "three@yandex.ru"].map(email => ({ email, email_verified: 1 }));
+  const before = emailWrites;
+  const full = await app.inject({ method: "PUT", url: "/api/user/email", headers, payload: { email: "four@gmail.com" } });
+  assert.equal(full.statusCode, 409);
+  assert.equal(full.json().error, "email_limit_reached");
+  assert.equal(emailWrites, before);
+  const same = await app.inject({ method: "PUT", url: "/api/user/email", headers, payload: { email: "ONE@gmail.com" } });
+  assert.equal(same.statusCode, 200);
+  assert.equal(emailWrites, before);
+  emails.push(...Array.from({ length: 7 }, (_, i) => ({ email: `legacy${i}@gmail.com`, email_verified: 0 })));
+  const list = await app.inject({ method: "GET", url: "/api/user/email", headers });
+  assert.equal(list.json().emails.length, 10);
+  assert.equal(list.json().maxEmails, 3);
+  assert.equal(emails.length, 10, "legacy addresses are never removed automatically");
+});
+
+test("concurrent additions from different sessions cannot exceed three addresses", async () => {
+  emails = [{ email: "one@gmail.com", email_verified: 1 }, { email: "two@mail.ru", email_verified: 0 }];
+  putSession("other-email-session", { shmSessionId: "another-shm-session", shmUserId: 1844, createdAt: Date.now() });
+  const results = await Promise.all(["email-test", "other-email-session"].map((sid, i) => app.inject({
+    method: "PUT", url: "/api/user/email", headers: { "x-app-sid": sid }, payload: { email: `added${i}@gmail.com` },
+  })));
+  assert.deepEqual(results.map(r => r.statusCode).sort(), [200, 409]);
+  assert.equal(emails.length, 3);
+});
+
+test("removing an extra owned address frees a slot but keeps a verified recovery address", async () => {
+  emails = [{ email: "one@gmail.com", email_verified: 1 }, { email: "two@mail.ru", email_verified: 0 }];
+  const remove = (email: string) => app.inject({ method: "DELETE", url: "/api/user/email", headers, payload: { email } });
+  assert.equal((await remove("foreign@gmail.com")).statusCode, 404);
+  const lastVerified = await remove("one@gmail.com");
+  assert.equal(lastVerified.statusCode, 409);
+  assert.equal(lastVerified.json().error, "last_recovery_email");
+  assert.equal((await remove("two@mail.ru")).statusCode, 200);
+  assert.equal(emails.length, 1);
+  assert.equal((await remove("one@gmail.com")).statusCode, 409);
+  assert.equal((await app.inject({ method: "PUT", url: "/api/user/email", headers, payload: { email: "replacement@gmail.com" } })).statusCode, 200);
+  emails[1].email_verified = 1;
+  assert.equal((await remove("one@gmail.com")).statusCode, 200);
+  assert.equal(emails[0].email, "replacement@gmail.com");
+});
+
+test("an unavailable list prevents both additions and removals", async () => {
+  emailsAvailable = false;
+  const before = emailWrites;
+  for (const method of ["PUT", "DELETE"] as const) {
+    assert.equal((await app.inject({ method, url: "/api/user/email", headers, payload: { email: "extra@gmail.com" } })).statusCode, 502);
+  }
+  assert.equal(emailWrites, before);
+  emailsAvailable = true;
 });

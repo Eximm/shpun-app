@@ -2,6 +2,29 @@ export type Lang = "ru" | "en";
 export type Dict = Record<string, string>;
 
 export const RU: Dict = {
+  "profile.providers.title": "Другие способы входа",
+  "profile.providers.hint": "Подключите свой аккаунт. Почта, подтверждённая провайдером, не требует кода из письма и занимает одно место в списке адресов.",
+  "profile.providers.google": "Google",
+  "profile.providers.yandex": "Яндекс",
+  "profile.providers.link": "Подключить",
+  "profile.providers.linked": "Подключён",
+  "profile.providers.failed": "Не удалось подключить аккаунт. Попробуйте ещё раз.",
+  "profile.providers.address_hint": "Адрес связан со способом входа через провайдера.",
+
+  "profile.emails.title": "Почтовые адреса",
+  "profile.emails.summary": "Добавлено {count} из {max}. Каждый адрес можно использовать для входа и восстановления.",
+  "profile.emails.limit": "Можно добавить не более 3 адресов. Чтобы добавить новый, удалите лишний.",
+  "profile.emails.keep_verified": "Сохраните хотя бы один подтверждённый адрес для восстановления доступа. Последний адрес можно удалить после добавления другого.",
+  "profile.emails.busy": "Адреса уже изменяются. Подождите немного и повторите.",
+  "profile.emails.load_failed": "Не удалось загрузить адреса. Повторите попытку.",
+  "profile.emails.retry": "Повторить",
+  "profile.emails.verify": "Подтвердить",
+  "profile.emails.delete_confirm": "Удалить {email}? Вход и восстановление через этот адрес перестанут работать.",
+
+  "password.setup.email_required": "Сначала добавьте email в профиле — он будет вашим логином для входа по паролю.",
+  "password.setup.recovery": "Чтобы установить пароль после входа через Telegram, подтвердите действие по ссылке в письме. Текущий пароль пока не изменён.",
+  "password.setup.send": "Отправить ссылку для установки пароля",
+  "password.setup.sent": "Запрос отправлен. Проверьте почту и задайте пароль по ссылке в письме. Вход через Telegram продолжает работать.",
   "notices.admin_title": "Объявления об оплате",
   "notices.admin_sub": "Подсказки на странице оплаты: содержание, оформление, место и срок показа.",
   "notices.nav_sub": "Тексты и подсказки для клиентов",
@@ -3187,6 +3210,29 @@ export const RU: Dict = {
 };
 
 export const EN: Dict = {
+  "profile.providers.title": "Other sign-in methods",
+  "profile.providers.hint": "Link your account. An email verified by the provider needs no email code and takes one slot in your address list.",
+  "profile.providers.google": "Google",
+  "profile.providers.yandex": "Yandex",
+  "profile.providers.link": "Link account",
+  "profile.providers.linked": "Linked",
+  "profile.providers.failed": "Could not link the account. Please try again.",
+  "profile.providers.address_hint": "This address is linked through a sign-in provider.",
+
+  "profile.emails.title": "Email addresses",
+  "profile.emails.summary": "{count} of {max} added. Each address can be used to sign in and recover access.",
+  "profile.emails.limit": "You can add up to 3 email addresses. Remove an extra address to add another.",
+  "profile.emails.keep_verified": "Keep at least one verified recovery address. Add another address before removing your last one.",
+  "profile.emails.busy": "Email addresses are being updated. Please wait and try again.",
+  "profile.emails.load_failed": "Could not load email addresses. Please try again.",
+  "profile.emails.retry": "Retry",
+  "profile.emails.verify": "Verify",
+  "profile.emails.delete_confirm": "Remove {email}? You will no longer be able to sign in or recover access using it.",
+
+  "password.setup.email_required": "Add an email address to your profile first. It will be your password sign-in login.",
+  "password.setup.recovery": "To set a password after signing in with Telegram, confirm the action using an email link. Your current password has not changed.",
+  "password.setup.send": "Send a password setup link",
+  "password.setup.sent": "Request sent. Check your email and set your password using the link. Telegram sign-in still works.",
   "notices.admin_title": "Payment notices",
   "notices.admin_sub": "Payment-page guidance: content, appearance, placement and schedule.",
   "notices.nav_sub": "Customer guidance and messages",

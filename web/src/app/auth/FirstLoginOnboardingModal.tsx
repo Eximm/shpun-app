@@ -11,6 +11,7 @@ import { refetchMe } from "./useMe";
 import { resetPwaInstallPromptForNextSession } from "../../shared/pwa/install";
 import { resetOnboardingPromptSession } from "../../shared/onboardingPromptSession";
 import { clearTelegramMiniAppSession } from "../../shared/telegram/sdk";
+import { PasswordRecoveryNotice } from "./PasswordRecoveryNotice";
 
 type Props = {
   open: boolean;
@@ -107,6 +108,7 @@ export function FirstLoginOnboardingModal({ open, me, onSkip }: Props) {
   const [showPwd2, setShowPwd2] = useState(false);
   const [pwdBusy,  setPwdBusy]  = useState(false);
   const [pwdError, setPwdError] = useState<string | null>(null);
+  const [passwordRecoveryEmail, setPasswordRecoveryEmail] = useState("");
 
   const [emailDraft, setEmailDraft] = useState(currentEmail);
   const [emailBusy,  setEmailBusy]  = useState(false);
@@ -117,6 +119,7 @@ export function FirstLoginOnboardingModal({ open, me, onSkip }: Props) {
       setLocalEmailDone(false);
       setLocalPasswordDone(false);
       setPwdError(null);
+      setPasswordRecoveryEmail("");
       setEmailError(null);
       setShowDoneScreen(false);
       setPwd1("");
@@ -195,6 +198,14 @@ export function FirstLoginOnboardingModal({ open, me, onSkip }: Props) {
       // Показываем финальный экран — сессия могла слететь, не пытаемся refetch
       setShowDoneScreen(true);
     } catch (e: unknown) {
+      if ((e as any)?.data?.error === "email_required_before_password") {
+        setPwdError(t("password.setup.email_required"));
+        return;
+      }
+      if ((e as any)?.data?.error === "password_recovery_required" && (e as any)?.data?.email) {
+        setPasswordRecoveryEmail(String((e as any).data.email));
+        return;
+      }
       const raw = String((e as any)?.message || "").toLowerCase();
       if (raw.includes("password_too_short")) {
         setPwdError(t("onboarding.error.password_short"));
@@ -235,6 +246,12 @@ export function FirstLoginOnboardingModal({ open, me, onSkip }: Props) {
   }
 
   if (!open) return null;
+  if (passwordRecoveryEmail) return (
+    <ModalShell title={t("onboarding.password.title")} badge={badge}>
+      <PasswordRecoveryNotice email={passwordRecoveryEmail} />
+      <button className="btn" type="button" onClick={handleSkip}>{t("onboarding.skip")}</button>
+    </ModalShell>
+  );
 
   // ── Финальный экран — всё сохранено, нужно войти заново ──────────────────
   if (showDoneScreen) {

@@ -1,6 +1,10 @@
 import { shmGetUserEmail } from "./shmClient.js";
 
+import { readSocialAccounts, socialProvidersEnabled } from "./socialAccounts.js";
+
 export type UserEmail = {
+  providerOnly?: boolean;
+  providers?: string[];
   email: string;
   emailVerified: boolean | null;
 };
@@ -40,7 +44,20 @@ export async function readUserEmails(sessionId: string): Promise<UserEmail[]> {
     const email = extractEmail(row);
     return email ? [{ email, emailVerified: extractVerified(row) }] : [];
   });
-  return emails.sort((a, b) => Number(b.emailVerified === true) - Number(a.emailVerified === true));
+  const unique = new Map<string, UserEmail>();
+  for (const entry of emails) {
+    const previous = unique.get(entry.email);
+    unique.set(entry.email, { ...entry, emailVerified: previous?.emailVerified === true || entry.emailVerified === true ? true : entry.emailVerified });
+  }
+  if (socialProvidersEnabled()) {
+    for (const account of await readSocialAccounts(sessionId)) {
+      const current = unique.get(account.login);
+      unique.set(account.login, { email: account.login, emailVerified: current?.emailVerified === true || account.emailVerified,
+        providerOnly: current ? current.providerOnly : true,
+        providers: [...(current?.providers || []), account.type.replace("_oauth2", "")] });
+    }
+  }
+  return [...unique.values()].sort((a, b) => Number(b.emailVerified === true) - Number(a.emailVerified === true));
 }
 
 export async function readCurrentEmail(sessionId: string): Promise<{

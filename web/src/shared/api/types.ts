@@ -19,6 +19,7 @@ export type PasswordSetResponse = ApiResult<{
 
 // Email пользователя (/user/email)
 export type UserEmailResponse = ApiResult<{
+  maxEmails?: number;
   email?: string | null;
   emailVerified?: boolean | null;
   emails?: Array<{ email: string; emailVerified: boolean | null }>;

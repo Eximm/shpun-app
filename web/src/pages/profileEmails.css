@@ -1,0 +1,8 @@
+.profile-email-manager { margin-bottom: 18px; }
+.profile-email-list { display: grid; gap: 10px; }
+.profile-email-entry { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.profile-email-entry__details { display: grid; justify-items: start; gap: 7px; flex: 1 1 200px; min-width: 0; }
+.profile-email-entry__details strong { max-width: 100%; overflow-wrap: anywhere; font-size: 14px; }
+.profile-email-entry__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-email-entry__actions .btn { min-height: 42px; }
+.profile-email-entry__confirm { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }

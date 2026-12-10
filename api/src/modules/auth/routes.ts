@@ -1357,13 +1357,14 @@ export async function authRoutes(app: FastifyInstance) {
     const oldPassword = String(body?.old_password ?? "");
     const sid = String((req.cookies as any)?.sid ?? "").trim();
     const session = getSessionFromRequest(req) as any;
-    const currentLogin = String(session?.login ?? "").trim();
+    let currentLogin = String(session?.login ?? "").trim();
     const oldSessionId = String(session?.shmSessionId ?? "").trim();
 
     const r = await setPassword(req, password, oldPassword);
     if (!r.ok) {
       return reply.code(r.status || 400).send(r);
     }
+    currentLogin = r.passwordLogin || currentLogin;
 
     let newSessionId = "";
 

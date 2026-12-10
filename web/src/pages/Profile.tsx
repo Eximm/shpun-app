@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useMe } from "../app/auth/useMe";
 import { resetAuthenticatedClientState } from "../app/auth/authState";
 import { apiFetch } from "../shared/api/client";
+import "./profileEmails.css";
+import { PasswordRecoveryNotice } from "../app/auth/PasswordRecoveryNotice";
 import type { PasswordSetResponse, UserEmailResponse } from "../shared/api/types";
 import { useI18n } from "../shared/i18n";
 import { getRuntimeLocale } from "../shared/i18n/runtime";
@@ -727,8 +729,14 @@ export function Profile() {
   // Email
   const [email,         setEmail]         = useState("");
   const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
-  const [emails,        setEmails]        = useState<Array<{ email: string; emailVerified: boolean | null }>>([]);
+  const [emails,        setEmails]        = useState<Array<{ email: string; emailVerified: boolean | null; providers?: string[]; providerOnly?: boolean }>>([]);
   const [emailLoading,  setEmailLoading]  = useState(false);
+  const [emailLoadFailed, setEmailLoadFailed] = useState(false);
+  const [emailLoaded, setEmailLoaded] = useState(false);
+  const [emailToDelete, setEmailToDelete] = useState("");
+  const [maxEmails, setMaxEmails] = useState(3);
+  const [socialProviders, setSocialProviders] = useState<Array<{ provider: "google" | "yandex"; available: boolean; accounts: Array<{ login: string; emailVerified: boolean }> }>>([]);
+  const [socialBusy, setSocialBusy] = useState(false);
   const [emailBusy,     setEmailBusy]     = useState(false);
   const [emailModal,    setEmailModal]    = useState(false);
   const [emailDraft,    setEmailDraft]    = useState("");
@@ -739,20 +747,39 @@ export function Profile() {
   const [verifyEmail,   setVerifyEmail]   = useState("");
 
   async function loadEmail() {
-    setEmailLoading(true);
+    setEmailLoading(true); setEmailLoadFailed(false);
     try {
       const resp = await apiFetch<UserEmailResponse>("/user/email", { method: "GET" }) as any;
       if (resp?.ok) {
         setEmail(String(resp.email ?? "").trim());
         setEmailVerified(typeof resp.emailVerified === "boolean" ? resp.emailVerified : null);
         setEmails(Array.isArray(resp.emails) ? resp.emails : []);
+        setMaxEmails(Number(resp.maxEmails) || 3); setEmailLoaded(true);
       }
-    } catch { /* ignore */ }
+    } catch { setEmailLoadFailed(true); }
     finally { setEmailLoading(false); }
   }
 
-  useEffect(() => { void loadEmail(); }, []);
-  useEffect(() => { if (!emailModal) { setEmailDraft(""); setEmailError(null); setEmailSaved(false); setEmailJustAdded(""); } }, [emailModal]);
+  useEffect(() => { void loadEmail();
+    void apiFetch<{ providers: typeof socialProviders }>("/user/signin-accounts").then(result => setSocialProviders(result.providers)).catch(() => {});
+  }, []);
+  async function linkProvider(provider: "google" | "yandex") {
+    setSocialBusy(true); setEmailError(null);
+    try {
+      const result = await apiFetch<{ url: string }>(`/user/signin-accounts/${provider}/link`, { method: "POST" });
+      window.location.assign(result.url);
+    } catch (error) { setEmailError(getEmailError(error)); setSocialBusy(false); }
+  }
+  useEffect(() => { if (!emailModal) { setEmailDraft(""); setEmailError(null); setEmailSaved(false); setEmailJustAdded(""); setEmailToDelete(""); } }, [emailModal]);
+
+  useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get("account_link");
+    if (!status) return;
+    setScreen("settings"); setEmailModal(true);
+    if (status !== "success") setEmailError(t("profile.providers.failed"));
+    const url = new URL(window.location.href); url.searchParams.delete("account_link");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [t]);
 
   function getEmailError(err: unknown): string {
     const shaped = err as any;
@@ -760,6 +787,12 @@ export function Profile() {
       .map((value) => String(value || ""))
       .join(" ")
       .toLowerCase();
+    if (raw.includes("provider_email_linked")) return t("profile.providers.address_hint");
+    if (raw.includes("provider_link_failed") || raw.includes("provider_not_configured")) return t("profile.providers.failed");
+    if (raw.includes("email_limit_reached")) return t("profile.emails.limit");
+    if (raw.includes("last_recovery_email")) return t("profile.emails.keep_verified");
+    if (raw.includes("email_change_in_progress")) return t("profile.emails.busy");
+    if (raw.includes("shm_email_get_failed")) return t("profile.emails.load_failed");
     if (raw.includes("email_already_used") || raw.includes("already in use")) return t("profile.email.error.already_used");
     if (raw.includes("email_domain_not_allowed")) return t("profile.email.error.domain_not_allowed");
     if (raw.includes("invalid_email"))     return t("profile.email.error.invalid");
@@ -796,6 +829,15 @@ export function Profile() {
     finally { setEmailBusy(false); }
   }
 
+  async function deleteEmail(address: string) {
+    setEmailBusy(true); setEmailError(null);
+    try {
+      await apiFetch("/user/email", { method: "DELETE", body: { email: address } });
+      setEmailToDelete(""); await loadEmail(); await refetch();
+    } catch (error) { setEmailError(getEmailError(error)); }
+    finally { setEmailBusy(false); }
+  }
+
   // Password
   const [pwdModal, setPwdModal] = useState(false);
   const location = useLocation();
@@ -814,8 +856,9 @@ export function Profile() {
   const [showPwd2, setShowPwd2] = useState(false);
   const [pwdBusy,  setPwdBusy]  = useState(false);
   const [pwdError, setPwdError] = useState<string | null>(null);
+  const [passwordRecoveryEmail, setPasswordRecoveryEmail] = useState("");
 
-  useEffect(() => { if (!pwdModal) { setPwd1(""); setPwd2(""); setOldPwd(""); setShowPwd1(false); setShowPwd2(false); setPwdError(null); setPwdBusy(false); } }, [pwdModal]);
+  useEffect(() => { if (!pwdModal) { setPwd1(""); setPwd2(""); setOldPwd(""); setShowPwd1(false); setShowPwd2(false); setPwdError(null); setPwdBusy(false); setPasswordRecoveryEmail(""); } }, [pwdModal]);
 
   const pwdStrength     = useMemo(() => pwdScore(pwd1), [pwd1]);
   const canSavePassword = pwd1.trim().length >= 6 && pwd2.length > 0 && pwd1 === pwd2 && (needsPassword || oldPwd.length > 0) && !pwdBusy;
@@ -842,6 +885,14 @@ export function Profile() {
       nav("/login?reason=pwd_changed", { replace: true, state: { from: "/profile" } });
     } catch (e: unknown) {
       const n = normalizeError(e);
+      if ((e as any)?.data?.error === "email_required_before_password") {
+        setPwdError(t("password.setup.email_required"));
+        return;
+      }
+      if ((e as any)?.data?.error === "password_recovery_required" && (e as any)?.data?.email) {
+        setPasswordRecoveryEmail(String((e as any).data.email));
+        return;
+      }
       const raw = JSON.stringify((e as any)?.data ?? {});
       const oldPasswordError = raw.includes("INVALID_OLD_PASSWORD")
         ? t("profile.password.error.old_invalid")
@@ -1063,7 +1114,7 @@ export function Profile() {
             <div className="profile-more-group__title">{t("profile.settings.account")}</div>
             <div className="profile-menu-list">
               <ProfileMenuItem icon={<ProfileIcon name="user" />} title={t("profile.personal.title")} subtitle={`${personalNameView !== "—" ? personalNameView : t("profile.email.empty")} · ID ${profile?.id ?? "—"}`} badge={<SmallBtn>{t("profile.personal.edit")}</SmallBtn>} onClick={() => setEditPersonal(true)} />
-              <ProfileMenuItem icon={<ProfileIcon name="mail" />} title={t("profile.email.title")} subtitle={emailLoading ? t("profile.email.loading") : email || t("profile.email.empty")} badge={email ? <SmallBadge text={emailVerified === true ? t("profile.email.badge.verified") : t("profile.email.badge.unverified")} tone={emailVerified === true ? "ok" : "warn"} /> : undefined} onClick={() => setEmailModal(true)} />
+              <ProfileMenuItem icon={<ProfileIcon name="mail" />} title={t("profile.emails.title")} subtitle={emailLoading ? t("profile.email.loading") : email || t("profile.email.empty")} badge={email ? <SmallBadge text={emailVerified === true ? t("profile.email.badge.verified") : t("profile.email.badge.unverified")} tone={emailVerified === true ? "ok" : "warn"} /> : undefined} onClick={() => setEmailModal(true)} />
               <ProfileMenuItem icon={<ProfileIcon name="telegram" />} title="Telegram" subtitle={telegramLogin || t("profile.telegram.unlinked")} badge={telegramLogin ? <SmallBadge text={t("profile.telegram.badge.linked")} tone="ok" /> : <SmallBadge text={t("profile.telegram.badge.unlinked")} />} onClick={() => setTgModal(true)} />
               <ProfileMenuItem icon={<ProfileIcon name="lock" />} title={passwordTitle} subtitle={t(needsPassword ? "password.reminder.status" : "profile.password.subtitle")} onClick={() => setPwdModal(true)} />
             </div>
@@ -1341,10 +1392,36 @@ export function Profile() {
 
       <Modal
         open={emailModal}
-        title={emailSaved ? t("profile.email.modal.saved_title") : email ? t("profile.email.modal.change_title") : t("profile.email.modal.add_title")}
+        title={t("profile.emails.title")}
         onClose={() => setEmailModal(false)}
         closeLabel={t("profile.modal.close")}
       >
+        <div className="profile-email-manager">
+          <p className="p">{t("profile.emails.summary", { count: emails.length, max: maxEmails })}</p>
+          {emailLoadFailed ? <div role="alert"><p className="p">{t("profile.emails.load_failed")}</p><button className="btn" type="button" onClick={() => void loadEmail()} disabled={emailLoading}>{t("profile.emails.retry")}</button></div>
+            : emailLoading ? <p className="p">{t("common.loading")}</p> : <div className="profile-email-list">
+              {emails.map(entry => {
+                const protectedEmail = !!entry.providers?.length || emails.length <= 1 || (entry.emailVerified === true && !emails.some(other => other.email !== entry.email && other.emailVerified === true));
+                return <div className="profile-email-entry" key={entry.email}>
+                  <div className="profile-email-entry__details"><strong>{entry.email}</strong><SmallBadge text={t(entry.emailVerified === true ? "profile.email.badge.verified" : "profile.email.badge.unverified")} tone={entry.emailVerified === true ? "ok" : "warn"} /></div>
+                  <div className="profile-email-entry__actions">
+                    {entry.providers?.length ? <small className="p">{t("profile.providers.address_hint")}</small> : null}
+                    {entry.emailVerified !== true && !entry.providerOnly && <button className="btn" type="button" disabled={emailBusy} onClick={() => { setVerifyEmail(entry.email); setEmailModal(false); setVerifyModal(true); }}>{t("profile.emails.verify")}</button>}
+                    <button className="btn" type="button" disabled={emailBusy || protectedEmail} onClick={() => setEmailToDelete(entry.email)}>{t("common.delete")}</button>
+                  </div>
+                  {emailToDelete === entry.email && <div className="profile-email-entry__confirm"><p className="p">{t("profile.emails.delete_confirm", { email: entry.email })}</p><div className="actions actions--2"><button className="btn" type="button" disabled={emailBusy} onClick={() => setEmailToDelete("")}>{t("common.cancel")}</button><button className="btn btn--danger" type="button" disabled={emailBusy} onClick={() => void deleteEmail(entry.email)}>{t("common.delete")}</button></div></div>}
+                </div>;
+              })}
+            </div>}
+          <p className="p">{t("profile.emails.keep_verified")}</p>
+          {socialProviders.length > 0 && <div className="profile-email-providers"><h3>{t("profile.providers.title")}</h3><p className="p">{t("profile.providers.hint")}</p>
+            {socialProviders.map(item => <div className="profile-email-entry" key={item.provider}><div className="profile-email-entry__details"><strong>{t(`profile.providers.${item.provider}`)}</strong>
+              {item.accounts.map(account => <span key={account.login}>{account.login} · {t(account.emailVerified ? "profile.email.badge.verified" : "profile.email.badge.unverified")}</span>)}</div>
+              {item.accounts.length ? <SmallBadge tone="ok" text={t("profile.providers.linked")} /> : <button className="btn" type="button" disabled={!item.available || socialBusy || emailBusy || !emailLoaded || emailLoadFailed || emails.length >= maxEmails} onClick={() => void linkProvider(item.provider)}>{t("profile.providers.link")}</button>}
+            </div>)}
+          </div>}
+          {emailError && <div className="pre" role="alert">{emailError}</div>}
+        </div>
         {emailSaved ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <p className="p" style={{ margin: 0 }}>Email <strong>{emailJustAdded}</strong> — {t("profile.email.toast.saved")}.</p>
@@ -1357,8 +1434,9 @@ export function Profile() {
               <button className="btn btn--primary" onClick={() => { setEmailModal(false); setVerifyModal(true); }} type="button">{t("profile.email.modal.verify_now")}</button>
             </div>
           </div>
-        ) : (
+        ) : emailLoaded && !emailLoadFailed && emails.length < maxEmails ? (
           <>
+            <h3>{t("profile.email.modal.add_title")}</h3>
             <div className="pre" style={{ marginBottom: 12, background: "rgba(124,92,255,.06)", borderColor: "rgba(124,92,255,.2)" }}>
               <div className="profile-note-title"><ProfileIcon name="info" /> {t("profile.email.modal.notice_title")}</div>
               <div style={{ opacity: 0.75, fontSize: 13, lineHeight: 1.5 }}>{t("profile.email.modal.text")}</div>
@@ -1370,16 +1448,16 @@ export function Profile() {
               )}
             </div>
             <input className="input" style={{ marginTop: 4 }} value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} placeholder={t("profile.email.modal.placeholder")} autoComplete="email" inputMode="email" />
-            {emailError && <div className="pre" style={{ marginTop: 8 }}>{emailError}</div>}
             <div className="actions actions--2" style={{ marginTop: 12 }}>
               <button className="btn" onClick={() => setEmailModal(false)} disabled={emailBusy} type="button">{t("profile.personal.cancel")}</button>
-              <button className="btn btn--primary" onClick={() => void saveEmail()} disabled={emailBusy} type="button">{emailBusy ? "…" : t("profile.email.save")}</button>
+              <button className="btn btn--primary" onClick={() => void saveEmail()} disabled={emailBusy || emailLoading} type="button">{emailBusy ? "…" : t("profile.email.save")}</button>
             </div>
           </>
-        )}
+        ) : emailLoaded && !emailLoadFailed && emails.length >= maxEmails ? <p className="p">{t("profile.emails.limit")}</p> : null}
       </Modal>
 
       <Modal open={pwdModal} title={needsPassword ? passwordTitle : t("profile.password.modal.title")} onClose={() => setPwdModal(false)} closeLabel={t("profile.modal.close")}>
+        {passwordRecoveryEmail ? <PasswordRecoveryNotice email={passwordRecoveryEmail} /> : <>
         <p className="p">{t(needsPassword ? "password.reminder.text" : "profile.password.modal.text")}</p>
         {!needsPassword && <label className="field" style={{ marginTop: 12 }}>
           <span className="field__label">{t("profile.password.field.old")}</span>
@@ -1411,6 +1489,7 @@ export function Profile() {
           <button className="btn" onClick={() => setPwdModal(false)} disabled={pwdBusy} type="button">{t("profile.personal.cancel")}</button>
           <button className="btn btn--primary" onClick={() => void savePassword()} disabled={!canSavePassword} type="button">{pwdBusy ? "…" : t("profile.password.save")}</button>
         </div>
+        </>}
       </Modal>
 
     </div>

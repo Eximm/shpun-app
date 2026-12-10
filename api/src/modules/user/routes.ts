@@ -24,6 +24,8 @@ import {
 import { recordSupportNotifyRecipient } from "../support/notifyRepo.js";
 import { readCurrentEmail, readUserEmails } from "../../shared/shm/userEmail.js";
 
+import { MAX_USER_EMAILS, withEmailMutation } from "./emailPolicy.js";
+
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
 function toDisplayName(me: any): string {
@@ -300,7 +302,7 @@ export async function userRoutes(app: FastifyInstance) {
     try {
       const emails = await readUserEmails(s.shmSessionId);
       const current = emails[0] ?? { email: null, emailVerified: null };
-      return reply.send({ ok: true, ...current, emails });
+      return reply.send({ ok: true, ...current, emails, maxEmails: MAX_USER_EMAILS });
     } catch {
       return reply.code(502).send({ ok: false, error: "shm_email_get_failed" });
     }
@@ -316,48 +318,64 @@ export async function userRoutes(app: FastifyInstance) {
       return reply.code(401).send({ ok: false, error: "not_authenticated" });
     }
 
-    const email = normalizeEmail((req.body as any)?.email);
-    if (!email) return reply.code(400).send({ ok: false, error: "empty_email" });
-
-    const emailCheck = await validateRegistrationEmail(email);
-    if (!emailCheck.ok) {
-      return reply.code(400).send({
-        ok: false,
-        error: emailCheck.code || "invalid_email",
-      });
-    }
-
-    const emailRes = await shmSetUserEmail(s.shmSessionId, email);
-    const emailMsg = extractShmMessage(emailRes.json);
-
-    if (!emailRes.ok && !isAlreadyInUseMessage(emailMsg)) {
-      return reply.code(emailRes.status || 502).send({
-        ok: false,
-        error: "shm_email_set_failed",
-        message: emailMsg || null,
-        shm: { status: emailRes.status },
-      });
-    }
-
+    const identity = s.shmUserId ?? s.userId;
+    const fallback = identity ? null : await fetchMe(s.shmSessionId);
+    const owner = identity ?? (fallback?.ok ? fallback.me.userId : null);
     try {
-      const savedEmail = (await readUserEmails(s.shmSessionId)).find((entry) => entry.email === email);
+      const result = await withEmailMutation(Number(owner), async () => {
+        const email = normalizeEmail((req.body as any)?.email);
+        if (!email) return reply.code(400).send({ ok: false, error: "empty_email" });
 
-      if (!savedEmail) {
-        if (isAlreadyInUseMessage(emailMsg)) {
-          return reply.code(409).send({ ok: false, error: "email_already_used" });
+        const before = await readUserEmails(s.shmSessionId);
+        const existing = before.find(entry => entry.email === email);
+        if (existing) return reply.send({ ok: true, ...existing });
+        if (before.length >= MAX_USER_EMAILS) return reply.code(409).send({ ok: false, error: "email_limit_reached", maxEmails: MAX_USER_EMAILS });
+
+        const emailCheck = await validateRegistrationEmail(email);
+        if (!emailCheck.ok) {
+          return reply.code(400).send({
+            ok: false,
+            error: emailCheck.code || "invalid_email",
+          });
         }
-        return reply.code(409).send({ ok: false, error: "email_not_saved" });
-      }
 
-      void markOnboardingStep(s.shmSessionId, "email");
+        const emailRes = await shmSetUserEmail(s.shmSessionId, email);
+        const emailMsg = extractShmMessage(emailRes.json);
 
-      return reply.send({
-        ok: true,
-        email: savedEmail.email,
-        emailVerified: savedEmail.emailVerified ?? false,
+        if (!emailRes.ok && !isAlreadyInUseMessage(emailMsg)) {
+          return reply.code(emailRes.status || 502).send({
+            ok: false,
+            error: "shm_email_set_failed",
+            message: emailMsg || null,
+            shm: { status: emailRes.status },
+          });
+        }
+
+        try {
+          const savedEmail = (await readUserEmails(s.shmSessionId)).find((entry) => entry.email === email);
+
+          if (!savedEmail) {
+            if (isAlreadyInUseMessage(emailMsg)) {
+              return reply.code(409).send({ ok: false, error: "email_already_used" });
+            }
+            return reply.code(409).send({ ok: false, error: "email_not_saved" });
+          }
+
+          void markOnboardingStep(s.shmSessionId, "email");
+
+          return reply.send({
+            ok: true,
+            email: savedEmail.email,
+            emailVerified: savedEmail.emailVerified ?? false,
+          });
+        } catch {
+          return reply.code(502).send({ ok: false, error: "email_save_check_failed" });
+        }
       });
+      if (result === null) return reply.code(409).send({ ok: false, error: "email_change_in_progress" });
+      return result;
     } catch {
-      return reply.code(502).send({ ok: false, error: "email_save_check_failed" });
+      return reply.code(502).send({ ok: false, error: "shm_email_get_failed" });
     }
   });
 
@@ -368,29 +386,45 @@ export async function userRoutes(app: FastifyInstance) {
       return reply.code(401).send({ ok: false, error: "not_authenticated" });
     }
 
-    const requestedEmail = normalizeEmail((req.body as any)?.email);
-    const emails = await readUserEmails(s.shmSessionId).catch(() => null);
-    if (!emails) return reply.code(502).send({ ok: false, error: "shm_email_get_failed" });
-    if (!requestedEmail && emails.length > 1) {
-      return reply.code(400).send({ ok: false, error: "email_required" });
-    }
-    const email = requestedEmail || emails[0]?.email;
-    if (!email) return reply.code(400).send({ ok: false, error: "no_email_set" });
-    if (!emails.some((entry) => entry.email === email)) {
-      return reply.code(404).send({ ok: false, error: "email_not_found" });
-    }
-    const r = await shmDeleteUserEmail(s.shmSessionId, email);
-    if (!r.ok) {
-      return reply.code(r.status || 502).send({
-        ok: false, error: "shm_email_delete_failed", shm: { status: r.status }, text: r.text,
-      });
-    }
+    const identity = s.shmUserId ?? s.userId;
+    const fallback = identity ? null : await fetchMe(s.shmSessionId);
+    const owner = identity ?? (fallback?.ok ? fallback.me.userId : null);
+    try {
+      const result = await withEmailMutation(Number(owner), async () => {
+        const requestedEmail = normalizeEmail((req.body as any)?.email);
+        const emails = await readUserEmails(s.shmSessionId).catch(() => null);
+        if (!emails) return reply.code(502).send({ ok: false, error: "shm_email_get_failed" });
+        if (!requestedEmail && emails.length > 1) {
+          return reply.code(400).send({ ok: false, error: "email_required" });
+        }
+        const email = requestedEmail || emails[0]?.email;
+        if (!email) return reply.code(400).send({ ok: false, error: "no_email_set" });
+        if (!emails.some((entry) => entry.email === email)) {
+          return reply.code(404).send({ ok: false, error: "email_not_found" });
+        }
+        if (emails.find(entry => entry.email === email)?.providers?.length) return reply.code(409).send({ ok: false, error: "provider_email_linked" });
+        if (emails.length <= 1 || (emails.find(entry => entry.email === email)?.emailVerified === true
+          && !emails.some(entry => entry.email !== email && entry.emailVerified === true))) {
+          return reply.code(409).send({ ok: false, error: "last_recovery_email" });
+        }
+        const r = await shmDeleteUserEmail(s.shmSessionId, email);
+        if (!r.ok) {
+          return reply.code(r.status || 502).send({
+            ok: false, error: "shm_email_delete_failed", shm: { status: r.status }, text: r.text,
+          });
+        }
 
-    const remaining = await readUserEmails(s.shmSessionId).catch(() => null);
-    if (!remaining || remaining.some((entry) => entry.email === email)) {
-      return reply.code(409).send({ ok: false, error: "email_not_deleted" });
+        const remaining = await readUserEmails(s.shmSessionId).catch(() => null);
+        if (!remaining || remaining.some((entry) => entry.email === email)) {
+          return reply.code(409).send({ ok: false, error: "email_not_deleted" });
+        }
+        return reply.send({ ok: true });
+      });
+      if (result === null) return reply.code(409).send({ ok: false, error: "email_change_in_progress" });
+      return result;
+    } catch {
+      return reply.code(502).send({ ok: false, error: "shm_email_get_failed" });
     }
-    return reply.send({ ok: true });
   });
 
   // Existing app route; SHM 3.x verifies through POST /v1/user/email.
@@ -614,12 +648,18 @@ export async function userRoutes(app: FastifyInstance) {
     );
 
     const msg = extractShmMessage(r.json);
-    const apiError = String((r.json as any)?.error ?? "").trim();
+    const bindResponse = r.json as any;
+    const bindResult = Array.isArray(bindResponse?.data)
+      ? bindResponse.data[0]
+      : bindResponse?.data ?? bindResponse;
+    const apiError = String(bindResult?.error ?? bindResponse?.error ?? "").trim();
     const alreadyBound = isAlreadyBoundTelegramMessage(apiError || msg);
     const telegramId = extractTelegramIdFromWidgetPayload(body);
 
     if ((!r.ok || apiError) && !alreadyBound) {
-      return reply.code(r.status === 400 ? 400 : r.status === 409 ? 409 : r.status || 502).send({
+      const conflict = /already exists|already bound/i.test(apiError || msg);
+      const status = conflict ? 409 : r.status >= 400 ? r.status : 422;
+      return reply.code(status).send({
         ok: false,
         error: apiError || msg || "shm_telegram_bind_failed",
         message: msg || null,
@@ -636,7 +676,7 @@ export async function userRoutes(app: FastifyInstance) {
     if (alreadyBound) {
       const currentTg = await fetchTelegramUser(s.shmSessionId);
       const currentTgId = extractTelegramIdFromShmTelegram(currentTg);
-      if (currentTgId && currentTgId !== telegramId) {
+      if (currentTgId !== telegramId) {
         return reply.code(409).send({
           ok: false,
           error: "telegram_already_bound_to_another_account",
