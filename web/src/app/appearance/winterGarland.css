@@ -1,0 +1,7 @@
+.winter-garland { position: fixed; left: 0; right: 0; top: 0; z-index: 8; isolation: isolate; pointer-events: none; }
+.winter-garland-space { flex: 0 0 auto; pointer-events: none; }
+.winter-garland__wire { position: absolute; top: 0; left: 0; pointer-events: none; overflow: hidden; }
+.winter-garland__lamp { position: absolute; width: 36px; height: 50px; padding: 0; border: 0; border-radius: 24px; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; pointer-events: none; }
+.winter-garland__lamp:focus-visible { outline: 1px solid #f6da9a; outline-offset: 2px; background: #f5d89b0c; }
+.winter-garland__glass { pointer-events: none; }
+.winter-garland__status { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

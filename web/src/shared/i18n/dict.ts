@@ -2,6 +2,14 @@ export type Lang = "ru" | "en";
 export type Dict = Record<string, string>;
 
 export const RU: Dict = {
+  "appearance.frost.title": "Морозные узоры",
+  "appearance.frost.hint": "Тонкие узоры по углам можно стереть. После паузы медленно вырастут новые — каждый раз разные.",
+  "appearance.garland.settings_hint": "Огоньки под шапкой: касайтесь лампочек и пускайте световые волны.",
+  "appearance.garland.title": "Живая гирлянда",
+  "appearance.garland.lamp": "Огонёк {n}: запустить световую волну",
+  "appearance.garland.hint": "Проведите по огонькам или коснитесь лампочки",
+  "appearance.garland.secret": "Все огоньки зажглись — маленькое волшебство!",
+
   "profile.providers.title": "Другие способы входа",
   "profile.providers.hint": "Подключите свой аккаунт. Почта, подтверждённая провайдером, не требует кода из письма и занимает одно место в списке адресов.",
   "profile.providers.google": "Google",
@@ -144,7 +152,7 @@ export const RU: Dict = {
   "appearance.settings_sound_hint": "Мягкий шорох при уборке сугробов.",
   "appearance.settings_done": "Готово",
   "appearance.phone.title": "Движение телефона",
-  "appearance.phone.hint": "Наклон направляет снег, лёгкое встряхивание поднимает вихрь. Работает автоматически, если браузер не требует разрешения.",
+  "appearance.phone.hint": "Наклон направляет снег и раскачивает гирлянду. Лёгкое встряхивание оживляет огоньки. Если нужно, браузер попросит доступ к датчикам.",
   "appearance.phone.denied": "Доступ к движению телефона не разрешён. Обычный снег продолжает работать.",
   "appearance.phone.unavailable": "Браузер не передал данные датчика. Обычным снегом можно пользоваться без него.",
   "appearance.title": "Оформление",
@@ -3210,6 +3218,14 @@ export const RU: Dict = {
 };
 
 export const EN: Dict = {
+  "appearance.frost.title": "Window frost",
+  "appearance.frost.hint": "Wipe away the fine corner crystals. After a pause, a new, different pattern slowly grows back.",
+  "appearance.garland.settings_hint": "Lights below the header: tap the bulbs and send waves of light.",
+  "appearance.garland.title": "Interactive winter lights",
+  "appearance.garland.lamp": "Light {n}: send a light wave",
+  "appearance.garland.hint": "Glide over the lights or tap a bulb",
+  "appearance.garland.secret": "Every light is shining — a little magic!",
+
   "profile.providers.title": "Other sign-in methods",
   "profile.providers.hint": "Link your account. An email verified by the provider needs no email code and takes one slot in your address list.",
   "profile.providers.google": "Google",
@@ -3352,7 +3368,7 @@ export const EN: Dict = {
   "appearance.settings_sound_hint": "A soft brushing sound when clearing snow.",
   "appearance.settings_done": "Done",
   "appearance.phone.title": "Phone movement",
-  "appearance.phone.hint": "Tilt to steer the snow. A short shake makes a flurry. Works automatically unless your browser requires permission.",
+  "appearance.phone.hint": "Tilt to steer the snow and sway the lights. A short shake brings the garland to life. Your browser may ask for sensor access.",
   "appearance.phone.denied": "Motion access was not granted. Normal snowfall is still available.",
   "appearance.phone.unavailable": "The browser did not provide sensor data. Normal snowfall still works without it.",
   "appearance.title": "Appearance",

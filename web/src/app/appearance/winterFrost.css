@@ -1,0 +1,4 @@
+.winter-frost { position: fixed; inset: 0; z-index: 11; pointer-events: none; overflow: hidden; }
+.winter-frost__canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s ease; pointer-events: none; }
+.winter-frost__canvas--ready { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .winter-frost__canvas { transition: none; } }

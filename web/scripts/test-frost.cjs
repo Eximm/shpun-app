@@ -1,0 +1,37 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
+const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/app/appearance/frostModel.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } });
+const value = { exports: {} }; new Function('module', 'exports', compiled.outputText)(value, value.exports);
+const { newFrostGarden, frostBranches, wipeFrost, layerGrowth, layerOpacity, restoreFrostGarden, FROST_WAIT_MS, FROST_GROW_MS } = value.exports;
+const now = 1800000000000;
+const { frostArrival } = value.exports;
+assert.equal(frostArrival(43, 0, 0), 0, 'growth starts exactly at the corner');
+assert.ok(frostArrival(43, .3, .3) < frostArrival(43, .7, .7), 'front advances outward');
+assert.notEqual(frostArrival(43, .4, .2), frostArrival(91, .4, .2), 'growth contour changes with the seed');
+const garden = newFrostGarden(now, 43);
+assert.equal(new Set(garden.corners.map(corner => corner[0].seed)).size, 4, 'corners use different patterns');
+assert.notDeepEqual(frostBranches(garden.corners[0][0].seed), frostBranches(garden.corners[1][0].seed));
+assert.deepEqual(newFrostGarden(now, 43), garden, 'saved seed deterministically reconstructs the image');
+const untouched = JSON.stringify(garden.corners.slice(1));
+const original = garden.corners[0][0].seed;
+const cut = { x: 0, y: 0, toX: .5, toY: .3, radius: .15 };
+wipeFrost(garden, 0, cut, now);
+assert.equal(JSON.stringify(garden.corners.slice(1)), untouched, 'a wipe does not replace other corners');
+assert.equal(garden.corners[0][0].cuts.length, 1);
+const next = garden.corners[0].at(-1);
+assert.notEqual(next.seed, original, 'new frost is not a replay of the erased pattern');
+assert.equal(layerOpacity(next, now + FROST_WAIT_MS - 1), 0, 'wiped glass stays clear during the pause');
+assert.ok(layerGrowth(next, now + FROST_WAIT_MS + 1) < .0001, 'new branches start at their roots');
+const later = now + FROST_WAIT_MS + FROST_GROW_MS;
+assert.equal(layerGrowth(next, later), 1);
+assert.equal(layerOpacity(garden.corners[0][0], later), 0, 'the old pattern never grows back through its wipe');
+assert.deepEqual(restoreFrostGarden(JSON.stringify(garden), now + 1000, 12), garden, 'navigation preserves the cut and the growth schedule');
+wipeFrost(garden, 0, cut, now + 5000);
+assert.equal(garden.corners[0].at(-1).born, now + 5000 + FROST_WAIT_MS, 'continued wiping postpones new growth');
+assert.equal(garden.corners[0].filter(layer => layer.born > now + 5000).length, 1, 'only one future pattern is queued');
+for (let i = 0; i < 2000; i++) wipeFrost(garden, 0, cut, now + 5000 + i);
+assert.ok(garden.corners.every(layers => layers.length <= 4 && layers.every(layer => layer.cuts.length <= 256)), 'long gestures stay bounded');
+for (const raw of ['null', '{}', 'broken', '{"serial":1,"corners":[[],[],[],[]]}']) {
+  assert.equal(restoreFrostGarden(raw, now, 24).corners.length, 4, 'corrupt storage cannot break the page');
+}
+console.log('PASS frost: different corners, seeded shapes, localized wiping, delayed tip growth, new-pattern recovery, persistence and bounded state');

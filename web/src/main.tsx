@@ -13,6 +13,7 @@ import "./index.css";
 import "./app/appearance/appearance.css";
 import { AppearanceProvider, useAppearance } from "./app/appearance/AppearanceProvider";
 import { SeasonalBackdrop } from "./app/appearance/SeasonalBackdrop";
+import { WinterGarland } from "./app/appearance/WinterGarland";
 import { SeasonalLauncher } from "./app/appearance/SeasonalLauncher";
 
 import { Login }            from "./pages/Login";
@@ -118,7 +119,7 @@ function routeRank(pathname: string) {
 
 function AppShell({ children }: { children: React.ReactNode }) {
   const loc   = useLocation();
-  const { theme } = useAppearance();
+  const { theme, garlandEnabled } = useAppearance();
   const assistantFlow = loc.pathname === "/assistant" || new URLSearchParams(loc.search).get("assistant") === "1";
   const hideNav = loc.pathname === "/login" || loc.pathname.startsWith("/legal") || assistantFlow;
   const tone = routeTone(loc.pathname);
@@ -144,6 +145,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      {seasonalTheme === "winter" && garlandEnabled && <WinterGarland />}
       <main className="main">
         <div className="container safe">{children}</div>
       </main>

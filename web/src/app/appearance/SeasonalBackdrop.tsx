@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useAppearance } from "./AppearanceProvider";
+import { WinterFrost } from "./WinterFrost";
 import { SnowWeather } from "./SnowWeather";
 
 export function SeasonalBackdrop() {
-  const { theme, motion } = useAppearance();
+  const { theme, motion, frostEnabled } = useAppearance();
   const scene = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!motion) return;
@@ -18,5 +19,6 @@ export function SeasonalBackdrop() {
   return <>
     <div className="seasonal-backdrop" aria-hidden="true"><div ref={scene} className={`seasonal-scene seasonal-scene--winter${motion ? " seasonal-scene--moving" : ""}`} /></div>
     <SnowWeather />
+    {frostEnabled && <WinterFrost />}
   </>;
 }
