@@ -1,6 +1,6 @@
 .seasonal-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .seasonal-scene { position: absolute; inset: -8px; background-position: center top; background-repeat: no-repeat; background-size: cover; transform: translate(var(--scene-x, 0px), var(--scene-y, 0px)); transition: transform 1s ease-out; }
-.seasonal-scene--winter { background-image: linear-gradient(#00140e20, #00140e40), url('/themes/winter-background.webp'); background-color: #00140e; }
+.seasonal-scene--winter { background-image: linear-gradient(#00100c66, #00100c80), url('/themes/winter-background.webp'); background-color: #00140e; }
 .seasonal-scene--moving { animation: seasonal-daylight 18s ease-in-out infinite alternate; }
 .seasonal-particles { position: absolute; width: 100%; height: 100%; }
 .snow-weather { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
