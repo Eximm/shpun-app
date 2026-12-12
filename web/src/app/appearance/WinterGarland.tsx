@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useAppearance } from "./AppearanceProvider";
-import { useWinterSound } from "./winterSound";
 import { useI18n } from "../../shared/i18n";
 import { bulbColor, createLamps, createRig, exciteLamp, garlandSag, GARLAND_COLORS, idleGarlandLight, lampPositions, lampY, scrollGarland, wirePath, stepGarland, waveLight, type GarlandWave } from "./garlandModel";
 import "./winterGarland.css";
@@ -8,7 +7,6 @@ import "./winterGarland.css";
 export function WinterGarland() {
   const { motion, phoneSnow } = useAppearance();
   const { t } = useI18n();
-  const sound = useWinterSound();
   const id = useId().replace(/:/g, "");
   const root = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(360);
@@ -32,11 +30,9 @@ export function WinterGarland() {
   const positions = useRef<Array<{ x: number; y: number }>>([]);
   const waves = useRef<GarlandWave[]>([]);
   const touched = useRef(new Map<number, number>());
-  const last = useRef({ lamp: -1, at: 0, screen: 0, party: -Infinity, sound: -Infinity });
+  const last = useRef({ lamp: -1, at: 0, screen: 0, party: -Infinity });
   const phoneRef = useRef(phoneSnow);
   phoneRef.current = phoneSnow;
-  const soundRef = useRef(sound);
-  soundRef.current = sound;
   const activate = useRef<(index: number, interactive?: boolean) => void>(() => {});
 
   useEffect(() => {
@@ -116,7 +112,6 @@ export function WinterGarland() {
       if (interactive) {
         touched.current.set(index, now);
         for (const [key, at] of touched.current) if (now - at > 3500) touched.current.delete(key);
-        if (now - last.current.sound > 380) { last.current.sound = now; soundRef.current.play("bell"); }
         if (touched.current.size >= count && now - last.current.party > 6000) {
           last.current.party = now; touched.current.clear(); setCelebrating(true);
           for (let i = 0; i < count; i++) exciteLamp(lamps.current, i, .7);
