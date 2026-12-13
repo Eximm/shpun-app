@@ -5,6 +5,7 @@ import { markReturnSetupComplete } from "../shared/returnBonus";
 import { ReturnBonusCard } from "../shared/ui/ReturnBonusCard";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
+import { requestEasyApk } from "../shared/api/easy";
 import { apiFetch } from "../shared/api/client";
 import { toast } from "../shared/ui/toast";
 import { toastApiError } from "../shared/ui/toast/toastApiError";
@@ -36,6 +37,7 @@ type ApiServiceItem = {
   price: number;
   periodMonths: number;
   currency: string;
+  easyApk?: boolean;
   parent?: number | null; // user_service_id родительской услуги (может отсутствовать)
 };
 
@@ -416,6 +418,53 @@ function ConnectInline({ kind, service, mobileKey, onDone, t }: {
   );
 }
 
+function EasyDownload({ usi, t }: { usi: number; t: T }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => { pending.current?.abort(); }, [usi]);
+
+  async function download() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await requestEasyApk(usi, controller.signal);
+      if (result.error) {
+        setMessage(t(result.error));
+        return;
+      }
+      const file = result.file;
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "ShpunEasy.apk";
+      document.body.appendChild(link);
+      try { link.click(); } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    } catch {
+      if (!controller.signal.aborted) setMessage(t("services.easy.failed"));
+    } finally {
+      pending.current = null;
+      setBusy(false);
+    }
+  }
+  return (
+    <div style={{ padding: "0 12px 12px", display: "grid", gap: 6 }}>
+      <button className="btn" type="button" disabled={busy} aria-busy={busy} onClick={download}>
+        {t(busy ? "services.easy.preparing" : "services.easy.download")}
+      </button>
+      <small style={{ lineHeight: 1.4 }}>{t("services.easy.private")}</small>
+      {message && <div role="alert">{message}</div>}
+    </div>
+  );
+}
+
 /* ─── ServiceRow — одна услуга ───────────────────────────────────────────── */
 
 function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, t, isChild = false, mobileKey = null }: {
@@ -488,6 +537,9 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
           </button>
         </div>
       )}
+
+      {!isChild && s.easyApk && s.status === "active" && mobileKey?.status === "active" &&
+        <EasyDownload key={s.userServiceId} usi={s.userServiceId} t={t} />}
 
       {/* Действия */}
       {expanded && (

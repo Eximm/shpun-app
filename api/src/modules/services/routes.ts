@@ -1,4 +1,5 @@
 // FILE: api/src/modules/services/routes.ts
+import { registerEasy } from "./easy.js";
 import { publicReturnBonus } from "../user/returnBonus.js";
 import type { FastifyInstance } from "fastify";
 import { getSessionFromRequest } from "../../shared/session/sessionStore.js";
@@ -489,7 +490,14 @@ function sendStorageError(
    Routes
 ============================================================ */
 
+function subscriptionLinks(raw: string) {
+  const subscriptionUrl = mirrorUrlFromSubscription(raw, MARZBAN_DIRECT_BASE) ?? raw;
+  return { subscriptionUrl, subscriptionUrlMirror: mirrorUrlFromSubscription(subscriptionUrl) };
+}
+
 export async function servicesRoutes(app: FastifyInstance) {
+  const easyEnabled = await registerEasy(app, subscriptionLinks,
+    [MARZBAN_DIRECT_BASE, MARZBAN_MIRROR_BASE].map(base=>new URL(base).hostname));
   app.get("/services", async (req, reply) => {
     const shmSessionId = ensureAuthed(req, reply);
     if (!shmSessionId) return;
@@ -539,6 +547,15 @@ export async function servicesRoutes(app: FastifyInstance) {
         parent: us?.parent != null ? Number(us.parent) || null : null,
       };
     });
+
+    const session = getSessionFromRequest(req);
+    if (easyEnabled(Number(session?.shmUserId ?? session?.userId))) {
+      for (const item of items) {
+        if (item.category !== "remnawave" || item.parent || item.status !== "active") continue;
+        const children = items.filter((c: any) => c.parent === item.userServiceId && c.category === "remnawave-wl");
+        if (children.length === 1 && children[0].status === "active") Object.assign(item,{easyApk:true});
+      }
+    }
 
     const summary = {
       total: items.length,
@@ -705,7 +722,7 @@ export async function servicesRoutes(app: FastifyInstance) {
       }
 
       const originalSubscriptionUrl = String(j?.subscription_url ?? "").trim();
-      const subscriptionUrl = mirrorUrlFromSubscription(originalSubscriptionUrl, MARZBAN_DIRECT_BASE) ?? originalSubscriptionUrl;
+      const { subscriptionUrl, subscriptionUrlMirror } = subscriptionLinks(originalSubscriptionUrl);
       if (!subscriptionUrl) {
         return reply.code(502).send({
           ok: false,
@@ -714,8 +731,6 @@ export async function servicesRoutes(app: FastifyInstance) {
           details: debug ? { kind, category, template_response: j } : undefined,
         });
       }
-
-      const subscriptionUrlMirror = mirrorUrlFromSubscription(subscriptionUrl);
 
       if (debug) {
         return reply.send({

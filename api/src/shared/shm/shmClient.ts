@@ -197,7 +197,8 @@ export async function shmFetch<T = unknown>(
       ms,
       contentType,
       looksHtml: isProbablyHtml(text, contentType),
-      text: clip(text, 400),
+      // Connection responses include reusable subscription URLs.
+      text: path.includes('template/shpun_app') ? '[redacted]' : clip(text, 400),
       parsedJson: parsed !== null,
     })
 
