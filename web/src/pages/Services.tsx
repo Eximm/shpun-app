@@ -5,7 +5,7 @@ import { markReturnSetupComplete } from "../shared/returnBonus";
 import { ReturnBonusCard } from "../shared/ui/ReturnBonusCard";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { requestEasyApk } from "../shared/api/easy";
+import { bindEasy, normalizeEasyCode, requestEasyApk } from "../shared/api/easy";
 import { apiFetch } from "../shared/api/client";
 import { toast } from "../shared/ui/toast";
 import { toastApiError } from "../shared/ui/toast/toastApiError";
@@ -38,6 +38,7 @@ type ApiServiceItem = {
   periodMonths: number;
   currency: string;
   easyApk?: boolean;
+  easyBinding?: boolean;
   parent?: number | null; // user_service_id родительской услуги (может отсутствовать)
 };
 
@@ -418,6 +419,77 @@ function ConnectInline({ kind, service, mobileKey, onDone, t }: {
   );
 }
 
+function EasyBinding({ usi, t }: { usi: number; t: T }) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [status, setStatus] = useState("");
+  const request = useRef<AbortController | null>(null);
+  const key = useRef("");
+  const id = "easy-code-" + usi;
+  const messages: Record<string, string> = {
+    pending: t("services.easy.pending"), bound: t("services.easy.bound"),
+    invalid: t("services.easy.invalid"), unknown: t("services.easy.unknown"),
+    login: t("services.easy.login"), refresh: t("services.easy.refresh"),
+    limit: t("services.easy.limit"), failure: t("services.easy.failure"),
+  };
+  const done = status === "pending" || status === "bound";
+  const busy = status === "busy";
+  useEffect(() => () => request.current?.abort(), []);
+  function reset(next: boolean) {
+    setOpen(next);
+    setCode("");
+    setStatus("");
+    key.current = "";
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (request.current || done) return;
+    if (!normalizeEasyCode(code)) return setStatus("invalid");
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus("busy");
+    try {
+      key.current ||= crypto.randomUUID();
+      const result = await bindEasy(usi, code, key.current, controller.signal);
+      if (result !== "failure") key.current = "";
+      if (result === "pending" || result === "bound") setCode("");
+      setStatus(result);
+    } catch {
+      if (!controller.signal.aborted) setStatus("failure");
+    } finally {
+      request.current = null;
+    }
+  }
+  return (
+    <div style={{ padding: "0 12px 12px", display: "grid", gap: 8 }}>
+      {!open && <button type="button" className="btn" onClick={() => reset(true)}>{t("services.easy.bind")}</button>}
+      {open && !done && <form onSubmit={submit} style={{ display: "grid", gap: 8 }}>
+        <label htmlFor={id}>{t("services.easy.prompt")}</label>
+        <input id={id} type="text" inputMode="numeric" autoComplete="off" autoFocus
+          placeholder="000 000" dir="ltr" disabled={busy} value={code}
+          aria-invalid={status === "invalid" || status === "unknown"}
+          style={{ width: "100%", boxSizing: "border-box", padding: 12, fontSize: 26, textAlign: "center",
+            fontVariantNumeric: "tabular-nums", letterSpacing: 4, color: "inherit", background: "rgba(0,0,0,.18)",
+            border: "1px solid rgba(148,163,184,.5)", borderRadius: 12 }}
+          onChange={e => {
+            const value = e.target.value.replace(/[ \u00a0\u202f]/g, "");
+            if (!/^[0-9]{0,6}$/.test(value)) { setCode(""); setStatus("invalid"); key.current = ""; return; }
+            setCode(value.replace(/^([0-9]{3})([0-9])/, "$1 $2"));
+            key.current = "";
+            setStatus("");
+          }} />
+        <button type="submit" disabled={busy || !normalizeEasyCode(code)} className="btn btn--primary">
+          {t(busy ? "services.easy.sending" : "services.easy.submit")}
+        </button>
+      </form>}
+      {status && !busy && <div role="status" aria-live="polite">{messages[status]}</div>}
+      {open && <button type="button" disabled={busy} className="btn" onClick={() => reset(false)}>
+        {t(done ? "services.easy.close" : "services.easy.cancel")}
+      </button>}
+    </div>
+  );
+}
+
 function EasyDownload({ usi, t }: { usi: number; t: T }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -524,7 +596,7 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
         </div>
       </button>
 
-      {mobileKey && (
+      {mobileKey && !s.easyBinding && (
         <div className="svc-row__plusHint">
           <span className="svc-row__plusHintIcon" aria-hidden="true">📶</span>
           <p>{t("services.flex_plus.inside_hint")}</p>
@@ -540,6 +612,9 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
 
       {!isChild && s.easyApk && s.status === "active" && mobileKey?.status === "active" &&
         <EasyDownload key={s.userServiceId} usi={s.userServiceId} t={t} />}
+
+      {!isChild && s.easyBinding && s.status === "active" && mobileKey?.status === "active" &&
+        <EasyBinding key={"bind-" + s.userServiceId} usi={s.userServiceId} t={t} />}
 
       {/* Действия */}
       {expanded && (

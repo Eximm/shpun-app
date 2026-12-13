@@ -17,3 +17,27 @@ export async function requestEasyApk(usi: number, signal: AbortSignal): Promise<
   if (await file.slice(0, 4).text() !== "PK\x03\x04") return { error: "services.easy.failed" };
   return { file };
 }
+
+export function normalizeEasyCode(value: string): string {
+  const digits = value.trim().replace(/[ \u00a0\u202f]/g, "");
+  return /^[0-9]{6}$/.test(digits) ? digits : "";
+}
+
+export async function bindEasy(usi: number, value: string, idempotencyKey: string, signal: AbortSignal) {
+  const code = normalizeEasyCode(value);
+  if (!code) return "invalid";
+  const res = await fetch("/api/v1/easy/bindings", {
+    method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
+    headers: { "Content-Type": "application/json", "X-Easy-Bind": "1", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ usi, code }), signal,
+  });
+  if (res.status === 401) return "login";
+  if (res.status === 429) return "limit";
+  if (res.status === 404) return "unknown";
+  if (res.status === 409) return "refresh";
+  if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) return "failure";
+  const data = await res.json();
+  if (res.status === 202 && data?.state === "pending" && data.requestId) return "pending";
+  if (res.status === 200 && data?.state === "bound" && data.deviceId) return "bound";
+  return "failure";
+}

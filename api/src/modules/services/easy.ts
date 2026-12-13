@@ -1,4 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { createHash } from "node:crypto";
+import { linkDb } from "../../shared/linkdb/db.js";
 import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -11,9 +13,9 @@ type Service = {user_service_id: number; user_id?: number; parent?: number; serv
 
 export async function registerEasy(app: FastifyInstance, links: Links, subscriptionHosts: string[]) {
   const config = process.env.EASY_CABINET_CONFIG;
-  if (!config) return (_owner: number) => false;
+  if (!config) return { enabled: (_owner: number) => false, binding: false };
   const origins = (process.env.APP_ORIGIN || "").split(",").map(x=>x.trim()).filter(x=>x.startsWith("https://"));
-  const { modulePath, python, release, owners } = JSON.parse(readFileSync(config,"utf8"));
+  const { modulePath, python, release, owners, deviceApi } = JSON.parse(readFileSync(config,"utf8"));
   if (!origins.length || !isAbsolute(modulePath) || !process.env.DATA_DIR ||
       !Array.isArray(owners) || !owners.length || !owners.every(id=>Number.isSafeInteger(id) && id>0)) {
     throw Error("Invalid Easy cabinet configuration");
@@ -22,9 +24,27 @@ export async function registerEasy(app: FastifyInstance, links: Links, subscript
   const { createCabinet } = await import(pathToFileURL(modulePath).href);
   const db = new Database(join(process.env.DATA_DIR,"easy-cabinet.sqlite"));
   app.addHook("onClose",async ()=>{db.close()});
+  const reference = (local: string, billing: string) =>
+    createHash("sha256").update(JSON.stringify([local, billing])).digest("hex");
+  const sessions = linkDb.prepare("SELECT sid, shm_session_id AS billing FROM app_sessions WHERE shm_user_id=? AND last_seen_at>?");
+  const lifetime = Number(process.env.SESSION_TTL_MS || 365 * 24 * 60 * 60 * 1000);
+  // Only the exact session that authorized this installation can supply the pair.
+  // Background reads never extend its lifetime or fall back to a different session.
+  const resolveAccess = (owner: number, ref: string) => {
+    if (!enabled(owner) || !ref) return null;
+    const find = () => {
+      const rows = sessions.all(owner, Date.now() - lifetime) as { sid: string; billing: string }[];
+      return rows.find(row => reference(row.sid, row.billing) === ref);
+    };
+    const row = find();
+    return row ? readers(owner, row.billing, () => Boolean(find())) : null;
+  };
   const authorizeOwner = (req: FastifyRequest) => {
-    if (!origins.includes(req.headers.origin || "") || req.headers["x-easy-download"] !== "1" ||
-        req.headers["content-type"]?.split(";")[0].trim() !== "application/json") return {forbidden:true};
+    const purpose = req.routeOptions.url?.endsWith("/apk") ? "x-easy-download" : "x-easy-bind";
+    if (!origins.includes(req.headers.origin || "") || req.headers[purpose] !== "1" ||
+        (req.method === "POST" && req.headers["content-type"]?.split(";")[0].trim() !== "application/json")) {
+      return { forbidden: true };
+    }
     const session = getSessionFromRequest(req);
     const owner = Number(session?.shmUserId ?? session?.userId);
     const sid = session?.shmSessionId;
@@ -34,6 +54,15 @@ export async function registerEasy(app: FastifyInstance, links: Links, subscript
       const current = getSessionFromRequest(req);
       return current?.shmSessionId === sid && Number(current.shmUserId ?? current.userId) === owner;
     };
+    const local = req.cookies?.sid || req.headers["x-app-sid"];
+    if (deviceApi && (typeof local !== "string" || !local)) return null;
+    const ref = reference(String(local), sid);
+    return {
+      ...readers(owner, sid, stillValid), session: ref, sessionRef: ref,
+      mask: "Shpun •••" + String(owner).slice(-2),
+    };
+  };
+  function readers(owner: number, sid: string, stillValid: () => boolean) {
     return {
       owner, stillValid,
       async listServices() {
@@ -68,6 +97,6 @@ export async function registerEasy(app: FastifyInstance, links: Links, subscript
       },
     };
   };
-  await app.register(createCabinet({db,release,python,authorizeOwner,subscriptionHosts}),{prefix:"/v1/easy"});
-  return enabled;
+  await app.register(createCabinet({db,release,python,authorizeOwner,subscriptionHosts,deviceApi,resolveAccess}),{prefix:"/v1/easy"});
+  return { enabled, binding: Boolean(deviceApi) };
 }

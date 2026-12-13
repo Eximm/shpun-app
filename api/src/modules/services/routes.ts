@@ -496,7 +496,7 @@ function subscriptionLinks(raw: string) {
 }
 
 export async function servicesRoutes(app: FastifyInstance) {
-  const easyEnabled = await registerEasy(app, subscriptionLinks,
+  const easy = await registerEasy(app, subscriptionLinks,
     [MARZBAN_DIRECT_BASE, MARZBAN_MIRROR_BASE].map(base=>new URL(base).hostname));
   app.get("/services", async (req, reply) => {
     const shmSessionId = ensureAuthed(req, reply);
@@ -549,11 +549,11 @@ export async function servicesRoutes(app: FastifyInstance) {
     });
 
     const session = getSessionFromRequest(req);
-    if (easyEnabled(Number(session?.shmUserId ?? session?.userId))) {
+    if (easy.enabled(Number(session?.shmUserId ?? session?.userId))) {
       for (const item of items) {
         if (item.category !== "remnawave" || item.parent || item.status !== "active") continue;
         const children = items.filter((c: any) => c.parent === item.userServiceId && c.category === "remnawave-wl");
-        if (children.length === 1 && children[0].status === "active") Object.assign(item,{easyApk:true});
+        if (children.length === 1 && children[0].status === "active") Object.assign(item, { easyApk: true, ...(easy.binding && { easyBinding: true }) });
       }
     }
 
