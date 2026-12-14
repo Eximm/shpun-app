@@ -1,4 +1,5 @@
 // FILE: api/src/modules/services/routes.ts
+import { flexName, isFlexParent, renameFlex } from "./flexNames.js";
 import { registerEasy } from "./easy.js";
 import { publicReturnBonus } from "../user/returnBonus.js";
 import type { FastifyInstance } from "fastify";
@@ -151,6 +152,27 @@ async function resolveOwnedRemnawaveUser(shmSessionId: string, usi: number) {
       parent: service.item?.parent ?? null,
     },
   };
+}
+
+async function readDeviceCandidates(ownedUser: {username:string; usernames:string[]}) {
+  let result = await remnawaveGetUserHwidDevices(ownedUser.username);
+  for (const username of ownedUser.usernames.slice(1)) {
+    const currentDevices = Array.isArray(result.devices) ? result.devices : [];
+    if (result.ok && currentDevices.length > 0) break;
+    const next = await remnawaveGetUserHwidDevices(username);
+    const nextDevices = Array.isArray(next.devices) ? next.devices : [];
+    if (!result.ok || nextDevices.length > currentDevices.length) {
+      result = next;
+    }
+  }
+  return result;
+}
+
+// Internal reader. Only the caller's own service may supply a panel username.
+export async function readOwnedServiceDevices(shmSessionId: string, usi: number) {
+  const user = await resolveOwnedRemnawaveUser(shmSessionId, usi);
+  if (!user.ok) throw Error("Service unavailable");
+  return readDeviceCandidates(user);
 }
 
 const MARZBAN_DIRECT_BASE = "https://sub.netget.online/";
@@ -498,7 +520,31 @@ function subscriptionLinks(raw: string) {
 export async function servicesRoutes(app: FastifyInstance) {
   const easy = await registerEasy(app, subscriptionLinks,
     [MARZBAN_DIRECT_BASE, MARZBAN_MIRROR_BASE].map(base=>new URL(base).hostname));
+  app.put("/services/:usi/name", {bodyLimit:1024}, async (req,reply)=>{
+    reply.header("Cache-Control","private, no-store");
+    const origins=(process.env.APP_ORIGIN || "").split(",").map(v=>v.trim()).filter(Boolean);
+    if (!req.headers.origin || !origins.includes(req.headers.origin) ||
+        req.headers["x-flex-name"]!=="1" || req.headers["content-type"]?.split(";")[0].trim()!=="application/json") {
+      return reply.code(403).send({ok:false,error:"forbidden"});
+    }
+    const session=getSessionFromRequest(req);
+    const owner=Number(session?.shmUserId);
+    if (!session?.shmSessionId || !Number.isSafeInteger(owner) || owner<=0) return sendNotAuthenticated(reply);
+    const valid=()=>{
+      const current=getSessionFromRequest(req);
+      return current?.shmUserId===owner && current.shmSessionId===session.shmSessionId;
+    };
+    const {usi}=req.params as {usi:string};
+    if (!/^[1-9][0-9]*$/.test(usi)) return reply.code(400).send({ok:false,error:"bad_request"});
+    const result=await renameFlex({owner,billing:session.shmSessionId,valid},Number(usi),req.body);
+    if (result.status===200) return reply.send({ok:true,...result.name});
+    if (result.status===401) return sendNotAuthenticated(reply);
+    return reply.code(result.status).send({ok:false,error:result.status===409 ? "name_changed" : "name_unavailable"});
+  });
+
   app.get("/services", async (req, reply) => {
+    reply.header("Cache-Control","private, no-store");
+    const session = getSessionFromRequest(req);
     const shmSessionId = ensureAuthed(req, reply);
     if (!shmSessionId) return;
 
@@ -548,7 +594,14 @@ export async function servicesRoutes(app: FastifyInstance) {
       };
     });
 
-    const session = getSessionFromRequest(req);
+    const owner=Number(session?.shmUserId);
+    const current=getSessionFromRequest(req);
+    if (current?.shmSessionId!==shmSessionId || current?.shmUserId!==session?.shmUserId) return sendNotAuthenticated(reply);
+    if (Number.isSafeInteger(owner) && owner>0) {
+      for (const item of items) {
+        if (isFlexParent(item)) Object.assign(item,flexName(owner,item.userServiceId));
+      }
+    }
     if (easy.enabled(Number(session?.shmUserId ?? session?.userId))) {
       for (const item of items) {
         if (item.category !== "remnawave" || item.parent || item.status !== "active") continue;
@@ -816,16 +869,7 @@ export async function servicesRoutes(app: FastifyInstance) {
         });
       }
 
-      let result = await remnawaveGetUserHwidDevices(ownedUser.username);
-      for (const username of ownedUser.usernames.slice(1)) {
-        const currentDevices = Array.isArray(result.devices) ? result.devices : [];
-        if (result.ok && currentDevices.length > 0) break;
-        const next = await remnawaveGetUserHwidDevices(username);
-        const nextDevices = Array.isArray(next.devices) ? next.devices : [];
-        if (!result.ok || nextDevices.length > currentDevices.length) {
-          result = next;
-        }
-      }
+      const result = await readDeviceCandidates(ownedUser);
       if (!result.ok) {
         return reply.code(result.error === "user_not_found" ? 404 : 502).send({
           ok: false,
