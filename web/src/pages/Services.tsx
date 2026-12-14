@@ -5,12 +5,14 @@ import { markReturnSetupComplete } from "../shared/returnBonus";
 import { ReturnBonusCard } from "../shared/ui/ReturnBonusCard";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
+import { bindEasy, normalizeEasyCode, requestEasyApk } from "../shared/api/easy";
 import { apiFetch } from "../shared/api/client";
 import { toast } from "../shared/ui/toast";
 import { toastApiError } from "../shared/ui/toast/toastApiError";
 import { normalizeError } from "../shared/api/errorText";
 import { getMood } from "../shared/payments-mood";
 import { useI18n } from "../shared/i18n";
+import { FlexName, type FlexLabel } from "./FlexName";
 import { ServiceNote } from "../shared/ui/ServiceNote";
 import { PasswordReminder } from "../app/auth/PasswordReminder";
 import { useMe } from "../app/auth/useMe";
@@ -36,6 +38,10 @@ type ApiServiceItem = {
   price: number;
   periodMonths: number;
   currency: string;
+  displayName?: string | null;
+  nameVersion?: number;
+  easyApk?: boolean;
+  easyBinding?: boolean;
   parent?: number | null; // user_service_id родительской услуги (может отсутствовать)
 };
 
@@ -416,14 +422,134 @@ function ConnectInline({ kind, service, mobileKey, onDone, t }: {
   );
 }
 
+function EasyBinding({ usi, t }: { usi: number; t: T }) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [status, setStatus] = useState("");
+  const request = useRef<AbortController | null>(null);
+  const key = useRef("");
+  const id = "easy-code-" + usi;
+  const messages: Record<string, string> = {
+    pending: t("services.easy.pending"), bound: t("services.easy.bound"),
+    invalid: t("services.easy.invalid"), unknown: t("services.easy.unknown"),
+    login: t("services.easy.login"), refresh: t("services.easy.refresh"),
+    limit: t("services.easy.limit"), failure: t("services.easy.failure"),
+  };
+  const done = status === "pending" || status === "bound";
+  const busy = status === "busy";
+  useEffect(() => () => request.current?.abort(), []);
+  function reset(next: boolean) {
+    setOpen(next);
+    setCode("");
+    setStatus("");
+    key.current = "";
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (request.current || done) return;
+    if (!normalizeEasyCode(code)) return setStatus("invalid");
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus("busy");
+    try {
+      key.current ||= crypto.randomUUID();
+      const result = await bindEasy(usi, code, key.current, controller.signal);
+      if (result !== "failure") key.current = "";
+      if (result === "pending" || result === "bound") setCode("");
+      setStatus(result);
+    } catch {
+      if (!controller.signal.aborted) setStatus("failure");
+    } finally {
+      request.current = null;
+    }
+  }
+  return (
+    <div style={{ padding: "0 12px 12px", display: "grid", gap: 8 }}>
+      {!open && <button type="button" className="btn" onClick={() => reset(true)}>{t("services.easy.bind")}</button>}
+      {open && !done && <form onSubmit={submit} style={{ display: "grid", gap: 8 }}>
+        <label htmlFor={id}>{t("services.easy.prompt")}</label>
+        <input id={id} type="text" inputMode="numeric" autoComplete="off" autoFocus
+          placeholder="000 000" dir="ltr" disabled={busy} value={code}
+          aria-invalid={status === "invalid" || status === "unknown"}
+          style={{ width: "100%", boxSizing: "border-box", padding: 12, fontSize: 26, textAlign: "center",
+            fontVariantNumeric: "tabular-nums", letterSpacing: 4, color: "inherit", background: "rgba(0,0,0,.18)",
+            border: "1px solid rgba(148,163,184,.5)", borderRadius: 12 }}
+          onChange={e => {
+            const value = e.target.value.replace(/[ \u00a0\u202f]/g, "");
+            if (!/^[0-9]{0,6}$/.test(value)) { setCode(""); setStatus("invalid"); key.current = ""; return; }
+            setCode(value.replace(/^([0-9]{3})([0-9])/, "$1 $2"));
+            key.current = "";
+            setStatus("");
+          }} />
+        <button type="submit" disabled={busy || !normalizeEasyCode(code)} className="btn btn--primary">
+          {t(busy ? "services.easy.sending" : "services.easy.submit")}
+        </button>
+      </form>}
+      {status && !busy && <div role="status" aria-live="polite">{messages[status]}</div>}
+      {open && <button type="button" disabled={busy} className="btn" onClick={() => reset(false)}>
+        {t(done ? "services.easy.close" : "services.easy.cancel")}
+      </button>}
+    </div>
+  );
+}
+
+function EasyDownload({ usi, t }: { usi: number; t: T }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => { pending.current?.abort(); }, [usi]);
+
+  async function download() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await requestEasyApk(usi, controller.signal);
+      if (result.error) {
+        setMessage(t(result.error));
+        return;
+      }
+      const file = result.file;
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "ShpunEasy.apk";
+      document.body.appendChild(link);
+      try { link.click(); } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    } catch {
+      if (!controller.signal.aborted) setMessage(t("services.easy.failed"));
+    } finally {
+      pending.current = null;
+      setBusy(false);
+    }
+  }
+  return (
+    <div style={{ padding: "0 12px 12px", display: "grid", gap: 6 }}>
+      <button className="btn" type="button" disabled={busy} aria-busy={busy} onClick={download}>
+        {t(busy ? "services.easy.preparing" : "services.easy.download")}
+      </button>
+      <small style={{ lineHeight: 1.4 }}>{t("services.easy.private")}</small>
+      {message && <div role="alert">{message}</div>}
+    </div>
+  );
+}
+
 /* ─── ServiceRow — одна услуга ───────────────────────────────────────────── */
 
-function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, t, isChild = false, mobileKey = null }: {
+function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, t, isChild = false, mobileKey = null, onName, reloadNames }: {
+  onName?: (label: FlexLabel) => void; reloadNames?: () => void;
   s: ApiServiceItem; expanded: boolean; connectOpen: boolean; isChild?: boolean;
   mobileKey?: ApiServiceItem | null;
   onToggle: () => void; onToggleConnect: () => void; onRefresh: () => void;
   onAskDelete: (s: ApiServiceItem) => void; onAskStop: (s: ApiServiceItem) => void; t: T;
 }) {
+  const editable = !isChild && s.category === "remnawave" && !s.parent && s.nameVersion != null && onName && reloadNames;
   const tint       = statusTint(s.status);
   const kind       = detectKind(s.category);
   const canConnect = kind !== "unknown" && s.status === "active";
@@ -441,7 +567,7 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
       "--svc-stripe": tint.stripe,
     } as React.CSSProperties}>
 
-      {/* Заголовок — кликабельный */}
+      <div className={editable ? "flex-name" : undefined}>
       <button className={`svc-row__toggle${assistantMode && connectOpen ? " svc-row__toggle--assistant-muted" : ""}`} type="button" onClick={onToggle} aria-expanded={expanded} disabled={assistantMode && connectOpen} style={{
         width: "100%", display: "flex", alignItems: "center", gap: 10,
         padding: isChild ? "10px 12px" : "10px 12px",
@@ -457,7 +583,8 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
             </span>
           </div>
           <div style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,.90)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            #{s.userServiceId} — {s.title}
+            {s.displayName && <div dir="auto" style={{ fontSize:16, lineHeight:1.35, marginBottom:2, overflow:"hidden", textOverflow:"ellipsis" }}>{s.displayName}</div>}
+            <span style={s.displayName ? {opacity:.78,fontSize:12,fontWeight:500} : undefined}>#{s.userServiceId} — {s.title}</span>
           </div>
           {(until || hint) && (
             <div style={{ fontSize: 10, color: "rgba(255,255,255,.40)", marginTop: 2 }}>
@@ -475,7 +602,10 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
         </div>
       </button>
 
-      {mobileKey && (
+      {editable && <FlexName usi={s.userServiceId} name={s.displayName ?? null} version={s.nameVersion!} onSave={onName!} reload={reloadNames!} />}
+      </div>
+
+      {mobileKey && !s.easyBinding && (
         <div className="svc-row__plusHint">
           <span className="svc-row__plusHintIcon" aria-hidden="true">📶</span>
           <p>{t("services.flex_plus.inside_hint")}</p>
@@ -488,6 +618,12 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
           </button>
         </div>
       )}
+
+      {!isChild && s.easyApk && s.status === "active" && mobileKey?.status === "active" &&
+        <EasyDownload key={s.userServiceId} usi={s.userServiceId} t={t} />}
+
+      {!isChild && s.easyBinding && s.status === "active" && mobileKey?.status === "active" &&
+        <EasyBinding key={"bind-" + s.userServiceId} usi={s.userServiceId} t={t} />}
 
       {/* Действия */}
       {expanded && (
@@ -550,7 +686,8 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
 
 /* ─── ServiceCard — основная карточка, может содержать WL ───────────────── */
 
-function ServiceCard({ main, children, expandedId, connectOpenId, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, t }: {
+function ServiceCard({ main, children, expandedId, connectOpenId, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, t, onName, reloadNames }: {
+  onName: (label: FlexLabel) => void; reloadNames: () => void;
   main: ApiServiceItem; children: ApiServiceItem[];
   expandedId: number | null; connectOpenId: number | null;
   onToggle: (id: number) => void; onToggleConnect: (id: number) => void; onRefresh: () => void;
@@ -579,6 +716,8 @@ function ServiceCard({ main, children, expandedId, connectOpenId, onToggle, onTo
       {/* Основная услуга */}
       <ServiceRow
         s={main}
+        onName={onName}
+        reloadNames={reloadNames}
         expanded={expandedId === main.userServiceId}
         connectOpen={connectOpenId === main.userServiceId}
         onToggle={() => onToggle(main.userServiceId)}
@@ -700,16 +839,19 @@ export function Services() {
   const focusedUsiRef   = useRef<number | null>(null);
   const activeGroupsPreparedRef = useRef(false);
 
+  const nameEpoch = useRef(0);
   async function load(opts?: { silent?: boolean; toastOnSuccess?: boolean }) {
+    const startedAt = ++nameEpoch.current;
     const silent         = !!opts?.silent;
     const toastOnSuccess = !!opts?.toastOnSuccess;
     if (!silent) setLoading(true);
     setError(null);
     try {
       const r = await apiFetch("/services", { method: "GET" }) as ApiServicesResponse;
-      setItems(r.items || []);
+      if (startedAt === nameEpoch.current) setItems(r.items || []);
       if (toastOnSuccess) toast.info(t("services.toast.updated"), { description: getMood("service_status_updated") ?? t("services.toast.updated_desc") });
     } catch (e) {
+      if (startedAt !== nameEpoch.current) return;
       setError(e);
       if (!silent) toastApiError(e, { title: t("services.toast.refresh_failed") });
     } finally { if (!silent) setLoading(false); }
@@ -742,6 +884,23 @@ export function Services() {
     finally { setDeleteBusy(false); }
   }
 
+  useEffect(() => {
+    let lastRefresh = 0;
+    const refresh = () => {
+      if (document.hidden || Date.now() - lastRefresh < 1000) return;
+      lastRefresh = Date.now();
+      void load({ silent:true });
+    };
+    const restored = (e: PageTransitionEvent) => { if (e.persisted) refresh(); };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", restored);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", restored);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
   useEffect(() => { void load({ silent: false }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -1002,6 +1161,12 @@ export function Services() {
                       <ServiceCard
                         key={main.userServiceId}
                         main={main}
+                        onName={label => {
+                          nameEpoch.current++;
+                          setItems(prev => prev.map(item => item.userServiceId === main.userServiceId &&
+                            (item.nameVersion ?? 0) <= label.nameVersion ? { ...item, ...label } : item));
+                        }}
+                        reloadNames={() => void load({ silent:true })}
                         children={children}
                         expandedId={expandedId}
                         connectOpenId={connectOpenId}

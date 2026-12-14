@@ -13,7 +13,8 @@ RUN npm run build
 FROM node:22-alpine
 WORKDIR /app
 
-RUN apk add --no-cache openssh-client
+ARG EASY_APK_WORKER=false
+RUN apk add --no-cache openssh-client && if [ "$EASY_APK_WORKER" = "true" ]; then apk add --no-cache python3 py3-cryptography; fi
 
 ENV NODE_ENV=production
 ENV PORT=3000
