@@ -1,0 +1,13 @@
+.easy-test-connect {
+  display:grid; gap:8px; margin:4px 12px 14px; padding-top:14px;
+  border:1px solid rgba(104,220,202,.3); border-radius:16px;
+  background:linear-gradient(145deg,rgba(40,195,166,.1),rgba(55,119,188,.08));
+}
+.easy-test-connect strong { padding:0 12px; font-size:15px; }
+.easy-test-connect .btn { min-height:48px; white-space:normal; }
+.easy-test-connect small { font-size:13px; opacity:.84; }
+.easy-test-connect [role="status"] { font-size:14px; line-height:1.45; }
+@media (prefers-reduced-motion:no-preference) {
+  .easy-test-connect form { animation:easy-appear .18s ease-out; }
+  @keyframes easy-appear { from { opacity:0; transform:translateY(-4px); } }
+}
