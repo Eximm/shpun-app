@@ -27,6 +27,8 @@ const navigationRoute = new NavigationRoute(handler, {
   // already installed this worker, treating them as SPA routes opens Shpun App
   // instead of the requested landing page.
   denylist: [
+    /^\/easy\/(?:authorize|callback)(?:$|[?#])/,
+    /^\/login\/easy(?:$|[?#])/,
     /^\/api\//,
     /^\/vpn(?:-router)?\.html(?:$|[?#])/,
     /^\/robots\.txt(?:$|[?#])/,

@@ -1,5 +1,6 @@
 ﻿// FILE: web/src/pages/Login.tsx
 
+import { resumeEasyLogin } from "../shared/easyLogin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -346,7 +347,13 @@ function LangSwitch({ lang, setLang, ariaLabel }: { lang: "ru" | "en"; setLang: 
 
 /* ─── Login ──────────────────────────────────────────────────────────────── */
 
-export function Login() {
+export function Login({ easy = false }: { easy?: boolean }) {
+  const [invalidEasy, setInvalidEasy] = useState(() => easy && !resumeEasyLogin(false));
+  function continueEasy() {
+    if (!easy) return false;
+    if (!resumeEasyLogin()) setInvalidEasy(true);
+    return true;
+  }
   const { t, lang, setLang } = useI18n();
   const nav = useNavigate();
   const loc: any = useLocation();
@@ -364,7 +371,7 @@ export function Login() {
   const [telegramFinishing, setTelegramFinishing] = useState(false);
 
   // ── Modal & auth fields ───────────────────────────────────────────────────
-  const [authModal,     setAuthModal]     = useState<AuthModal>("none");
+  const [authModal,     setAuthModal]     = useState<AuthModal>(easy && !invalidEasy ? "login" : "none");
   const [login,         setLogin]         = useState("");
   const [clientName,    setClientName]    = useState("");
   const [password,      setPassword]      = useState("");
@@ -753,6 +760,7 @@ export function Login() {
     setPartnerId(0); setPartnerIdInput(""); setClientName("");
     const nextRaw = String((r as any).next ?? "home").trim();
     if (nextRaw === "set_password") {
+      if (easy) { clearAuthPending(); setInvalidEasy(true); return false; }
       nav("/set-password", { replace: true, state: { login: String((r as any).login ?? "").trim() } });
       return true;
     }
@@ -763,6 +771,7 @@ export function Login() {
       toast.error(t("login.toast.error_title"), { description: t("login.auth.finish_failed") });
       return false;
     }
+    if (continueEasy()) return true;
     nav(String(loc?.state?.from ?? "").trim() || "/", { replace: true });
     return true;
   }
@@ -1002,7 +1011,7 @@ export function Login() {
     window.history.replaceState(null, "", window.location.pathname + (nextSearch ? `?${nextSearch}` : "") + window.location.hash);
     void (async () => {
       const me = await ensureAuthorizedAfterAuth();
-      if (me) { markAuthEverSucceeded(); nav("/", { replace: true }); return; }
+      if (me) { markAuthEverSucceeded(); if (continueEasy()) return; nav("/", { replace: true }); return; }
       clearAuthPending();
       toast.error(t("login.toast.error_title"), { description: t("login.auth.finish_failed") });
     })();
@@ -1071,7 +1080,7 @@ export function Login() {
       if (mode === "web" && aliasKnownInvalid) {
         toast.error(t("login.partner.notice_title"), { description: t("login.partner.not_found") });
       }
-      if (mode === "web" && (finalId > 0 || resolvedAlias)) openModal("register");
+      if (!easy && mode === "web" && (finalId > 0 || resolvedAlias)) openModal("register");
     })();
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1595,6 +1604,13 @@ export function Login() {
     );
   }
 
+  if (invalidEasy) {
+    return <section className="section card"><div className="card__body">
+      <h1>Shpun Easy</h1>
+      <p role="alert">{t("easy.login.failure")}</p>
+    </div></section>;
+  }
+
   if (mode === "detecting") {
     return (
       <div className="app-loader" style={{ opacity: 1, transition: "opacity 180ms ease", pointerEvents: "auto" }}>
@@ -1669,8 +1685,8 @@ export function Login() {
       <div className="loginPage__ambient loginPage__ambient--one" />
       <div className="loginPage__ambient loginPage__ambient--two" />
 
-      <div className="loginHero">
-        <section className="loginHero__story" aria-labelledby="login-title">
+      <div className="loginHero" style={easy ? { display: "block", maxWidth: 480, margin: "0 auto" } : undefined}>
+        {!easy && <section className="loginHero__story" aria-labelledby="login-title">
           <div className="loginHero__topline">
             <span className="loginHero__spark" />
             <span>{t("login.hero.eyebrow")}</span>
@@ -1746,22 +1762,22 @@ export function Login() {
               </span>
             ))}
           </div>
-        </section>
+        </section>}
 
         <section className="loginPanel card" aria-label={t("login.title")}>
           <div className="loginPanel__shine" />
           <div className="card__body loginPanel__body">
             <div className="auth__head loginPanel__head">
               <div>
-                <div className="loginPanel__badge">{partnerId > 0 ? t("login.partner.notice") : t("login.hero.badge")}</div>
-                <h2 className="loginPanel__title">{t("login.hero.panel_title")}</h2>
-                <p className="p">{t("login.hero.panel_text")}</p>
+                <div className="loginPanel__badge">{easy ? "Shpun Easy" : partnerId > 0 ? t("login.partner.notice") : t("login.hero.badge")}</div>
+                <h2 className="loginPanel__title">{easy ? t("easy.login.title") : t("login.hero.panel_title")}</h2>
+                <p className="p">{easy ? t("easy.login.hint") : t("login.hero.panel_text")}</p>
               </div>
               <LangSwitch lang={(lang as "ru" | "en") === "en" ? "en" : "ru"}
                 setLang={setLang as (v: "ru" | "en") => void} ariaLabel={t("login.lang.aria")} />
             </div>
 
-            {partnerId > 0 && (
+            {!easy && partnerId > 0 && (
               <div className="loginInviteStrip">
                 <div className="loginInviteStrip__icon"><IconBonus /></div>
                 <div>
@@ -1793,7 +1809,7 @@ export function Login() {
               </div>
             </div>
 
-            <div className="loginPanel__tiles" aria-label={t("login.what.title")}>
+            {!easy && <div className="loginPanel__tiles" aria-label={t("login.what.title")}>
               <div className="loginPanel__tile">
                 <span className="loginPanel__tileIcon loginHero__featureIcon--youtube">
                   <LoginIcon src={youtubeIconUrl} className="loginHero__svgIcon loginHero__svgIcon--youtube" />
@@ -1821,7 +1837,7 @@ export function Login() {
                   <em>{t("login.what.3.short")}</em>
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         </section>
       </div>
