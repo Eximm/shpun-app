@@ -5,8 +5,8 @@ import { ConnectorTip, type Tip } from "../../shared/connectors";
 import { AdminSectionHeader, ADMIN_SECTION_ICON } from "./shared";
 import "./connectors.css";
 
-type Settings = { version: number; flex: Tip; easy: Tip; flexEasy: boolean };
-type Response = { settings: Settings; icons: string[]; ready: boolean };
+type Settings = { version: number; flex: Tip; easy: Tip; easyEnabled: boolean; flexEasy: boolean };
+type Response = { settings: Settings; icons: string[] };
 
 export function ConnectorsSection() {
   const { t } = useI18n();
@@ -39,6 +39,14 @@ export function ConnectorsSection() {
   return <div className="card"><div className="card__body">
     <AdminSectionHeader icon={ADMIN_SECTION_ICON.connectors} title={t("connector.title")} subtitle={t("connector.sub")} />
     {draft && data && <form onSubmit={e => { e.preventDefault(); void save(); }}>
+      <fieldset className="connector-tariffs" disabled={busy}>
+        <legend>{t("connector.tariffs")}</legend>
+        {(["easyEnabled","flexEasy"] as const).map(key=><label className="connector-switch" key={key}>
+          <input type="checkbox" checked={draft[key]} onChange={e=>change({[key]:e.target.checked})} />
+          <span><strong>{t(key==="easyEnabled"?"connector.easy":"connector.flex")}</strong>
+            <small>{t(key==="easyEnabled"?"connector.scope":"connector.flex_hint")}</small></span>
+        </label>)}
+      </fieldset>
       <div className="connector-grid">
         {(["flex", "easy"] as const).map(key => {
           const tip = draft[key];
@@ -60,9 +68,6 @@ export function ConnectorsSection() {
           </fieldset>;
         })}
       </div>
-      <label><input type="checkbox" checked={draft.flexEasy} disabled={!data.ready || busy}
-        onChange={e => change({ flexEasy: e.target.checked })} /> {t("connector.enable")}</label>
-      <p className="p">{t(data.ready ? "connector.scope" : "connector.off")}</p>
       <button className="btn btn--primary" type="submit" disabled={busy}>{t("connector.save")}</button>
     </form>}
     {message && <p role="status">{t(message)}</p>}

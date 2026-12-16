@@ -74,3 +74,5 @@ for (const invalid of [null, {...mobile, parent:201}, {...mobile, serviceId:50},
 assert.equal(easyTestMode({...parent,status:"expired"},mobile),"waiting");
 assert.equal(easyTestMode(mobile,null),"waiting");
 console.log("Only the active Easy TEST pair gets the Easy connector");
+assert.equal(easyTestMode(parent,mobile,false),"disabled");
+assert.equal(easyTestMode({...parent,serviceId:51},mobile,false),"standard");
