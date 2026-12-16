@@ -419,28 +419,34 @@ function ConnectInline({ kind, service, mobileKey, onDone, t }: {
   );
 }
 
+type EasyTone = "ok" | "info" | "warn" | "error";
+const EASY_ICON: Record<EasyTone, string> = { ok: "✅", info: "ℹ️", warn: "🔒", error: "⚠️" };
+
+function EasyStatus({ tone, children }: { tone: EasyTone; children: React.ReactNode }) {
+  return (
+    <div className={"easy-status easy-status--" + tone} role={tone === "error" ? "alert" : "status"} aria-live="polite">
+      <span className="easy-status__icon" aria-hidden="true">{EASY_ICON[tone]}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+const EASY_BIND_RESULT: Record<string, [EasyTone, string]> = {
+  pending: ["info", "services.easy.pending"], bound: ["ok", "services.easy.bound"],
+  invalid: ["error", "services.easy.invalid"], unknown: ["error", "services.easy.unknown"],
+  login: ["error", "services.easy.login"], refresh: ["error", "services.easy.refresh"],
+  limit: ["error", "services.easy.limit"], failure: ["error", "services.easy.failure"],
+};
+
 function EasyBinding({ usi, t }: { usi: number; t: T }) {
-  const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [status, setStatus] = useState("");
   const request = useRef<AbortController | null>(null);
   const key = useRef("");
   const id = "easy-code-" + usi;
-  const messages: Record<string, string> = {
-    pending: t("services.easy.pending"), bound: t("services.easy.bound"),
-    invalid: t("services.easy.invalid"), unknown: t("services.easy.unknown"),
-    login: t("services.easy.login"), refresh: t("services.easy.refresh"),
-    limit: t("services.easy.limit"), failure: t("services.easy.failure"),
-  };
   const done = status === "pending" || status === "bound";
   const busy = status === "busy";
   useEffect(() => () => request.current?.abort(), []);
-  function reset(next: boolean) {
-    setOpen(next);
-    setCode("");
-    setStatus("");
-    key.current = "";
-  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (request.current || done) return;
@@ -461,16 +467,12 @@ function EasyBinding({ usi, t }: { usi: number; t: T }) {
     }
   }
   return (
-    <div style={{ padding: "0 12px 12px", display: "grid", gap: 8 }}>
-      {!open && <button type="button" className="btn" onClick={() => reset(true)}>{t("services.easy.bind")}</button>}
-      {open && !done && <form onSubmit={submit} style={{ display: "grid", gap: 8 }}>
-        <label htmlFor={id}>{t("services.easy.prompt")}</label>
-        <input id={id} type="text" inputMode="numeric" autoComplete="off" autoFocus
+    <div className="easy-step">
+      {!done && <form onSubmit={submit} className="easy-step__form">
+        <label htmlFor={id} className="easy-step__label">{t("services.easy.prompt")}</label>
+        <input id={id} className="easy-code" type="text" inputMode="numeric" autoComplete="off" autoFocus
           placeholder="000 000" dir="ltr" disabled={busy} value={code}
           aria-invalid={status === "invalid" || status === "unknown"}
-          style={{ width: "100%", boxSizing: "border-box", padding: 12, fontSize: 26, textAlign: "center",
-            fontVariantNumeric: "tabular-nums", letterSpacing: 4, color: "inherit", background: "rgba(0,0,0,.18)",
-            border: "1px solid rgba(148,163,184,.5)", borderRadius: 12 }}
           onChange={e => {
             const value = e.target.value.replace(/[ \u00a0\u202f]/g, "");
             if (!/^[0-9]{0,6}$/.test(value)) { setCode(""); setStatus("invalid"); key.current = ""; return; }
@@ -482,17 +484,14 @@ function EasyBinding({ usi, t }: { usi: number; t: T }) {
           {t(busy ? "services.easy.sending" : "services.easy.submit")}
         </button>
       </form>}
-      {status && !busy && <div role="status" aria-live="polite">{messages[status]}</div>}
-      {open && <button type="button" disabled={busy} className="btn" onClick={() => reset(false)}>
-        {t(done ? "services.easy.close" : "services.easy.cancel")}
-      </button>}
+      {status && !busy && EASY_BIND_RESULT[status] && <EasyStatus tone={EASY_BIND_RESULT[status][0]}>{t(EASY_BIND_RESULT[status][1])}</EasyStatus>}
     </div>
   );
 }
 
 function EasyDownload({ usi, t }: { usi: number; t: T }) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<{ tone: EasyTone; key: string } | null>(null);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => { pending.current?.abort(); }, [usi]);
 
@@ -501,11 +500,11 @@ function EasyDownload({ usi, t }: { usi: number; t: T }) {
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
-    setMessage("");
+    setMessage(null);
     try {
       const result = await requestEasyApk(usi, controller.signal);
       if (result.error) {
-        setMessage(t(result.error));
+        setMessage({ tone: "error", key: result.error });
         return;
       }
       const file = result.file;
@@ -515,24 +514,66 @@ function EasyDownload({ usi, t }: { usi: number; t: T }) {
       link.href = url;
       link.download = "ShpunEasy.apk";
       document.body.appendChild(link);
-      try { link.click(); setMessage(t("services.easy.saved")); } finally {
+      try { link.click(); setMessage({ tone: "ok", key: "services.easy.saved" }); } finally {
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
     } catch {
-      if (!controller.signal.aborted) setMessage(t("services.easy.failed"));
+      if (!controller.signal.aborted) setMessage({ tone: "error", key: "services.easy.failed" });
     } finally {
       pending.current = null;
       setBusy(false);
     }
   }
   return (
-    <div style={{ padding: "0 12px 12px", display: "grid", gap: 6 }}>
+    <div className="easy-step">
+      <EasyStatus tone="warn">{t("services.easy.private")}</EasyStatus>
+      {busy && <EasyStatus tone="info"><span className="easy-building">{t("services.easy.building")}</span></EasyStatus>}
       <button className="btn btn--primary" type="button" disabled={busy} aria-busy={busy} onClick={download}>
         {t(busy ? "services.easy.preparing" : "services.easy.download")}
       </button>
-      <small style={{ lineHeight: 1.4 }}>{t("services.easy.private")}</small>
-      {message && <div role="status">{message}</div>}
+      {message && <EasyStatus tone={message.tone}>{t(message.key)}</EasyStatus>}
+    </div>
+  );
+}
+
+/** Easy connector: the same «Настроить устройство» flow as Flex, with two ways to get the phone connected. */
+function EasyConnect({ usi, t }: { usi: number; t: T }) {
+  const [way, setWay] = useState<"choose" | "apk" | "code">("choose");
+  const options = [
+    { id: "apk" as const, icon: "📲", title: "services.easy.choose_apk", sub: "services.easy.choose_apk_sub" },
+    { id: "code" as const, icon: "🔢", title: "services.easy.choose_code", sub: "services.easy.choose_code_sub" },
+  ];
+  return (
+    <div className="svc__connect easy-connect">
+      <div className="row svc__connectHead">
+        <div className="services-cat__title svc__connectTitle">{t("services.connect.title")}</div>
+      </div>
+      <div className="svc__connectBody">
+        {way === "choose" ? (
+          <div className="easy-choice" role="group" aria-label={t("services.easy.title")}>
+            {options.map(o => (
+              <button key={o.id} type="button" className="easy-choice__item" onClick={() => setWay(o.id)}>
+                <span className="easy-choice__icon" aria-hidden="true">{o.icon}</span>
+                <span className="easy-choice__copy">
+                  <strong>{t(o.title)}</strong>
+                  <small>{t(o.sub)}</small>
+                </span>
+                <span className="easy-choice__arrow" aria-hidden="true">›</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="easy-chosen">
+              <span aria-hidden="true">{way === "apk" ? "📲" : "🔢"}</span>
+              <strong>{t(way === "apk" ? "services.easy.choose_apk" : "services.easy.choose_code")}</strong>
+            </div>
+            {way === "apk" ? <EasyDownload key={"apk-" + usi} usi={usi} t={t} /> : <EasyBinding key={"bind-" + usi} usi={usi} t={t} />}
+            <button type="button" className="btn easy-back" onClick={() => setWay("choose")}>‹ {t("services.easy.back")}</button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -548,7 +589,8 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
   const tint       = statusTint(s.status);
   const kind       = detectKind(s.category);
   const easyMode = easyTestMode(s, mobileKey);
-  const canConnect = easyMode === "standard" && kind !== "unknown" && s.status === "active";
+  const isEasy = easyMode === "easy";
+  const canConnect = (isEasy || (easyMode === "standard" && kind !== "unknown")) && s.status === "active";
   const assistantMode = new URLSearchParams(window.location.search).get("assistant") === "1";
   const hint       = daysLeftText(s, t);
   const until      = s.expireAt ? fmtDate(s.expireAt) : "";
@@ -597,16 +639,11 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
         </div>
       </button>
 
-      {easyMode === "easy" && (
-        <section className="easy-test-connect" aria-label={t("services.easy.title")}>
-          <strong>{t("services.easy.title")}</strong>
-          <EasyDownload key={"apk-" + s.userServiceId} usi={s.userServiceId} t={t} />
-          <strong>{t("services.easy.installed")}</strong>
-          <EasyBinding key={"bind-" + s.userServiceId} usi={s.userServiceId} t={t} />
-        </section>
-      )}
       {easyMode === "waiting" && s.status === "active" && !isChild && (
-        <div className="svc-row__plusHint" role="status">{t("services.easy.refresh")}</div>
+        <div className="svc-row__plusHint" role="status">
+          <span className="svc-row__plusHintIcon" aria-hidden="true">⏳</span>
+          <p>{t("services.easy.waiting")}</p>
+        </div>
       )}
       {mobileKey && easyMode === "standard" && (
         <div className="svc-row__plusHint">
@@ -668,7 +705,9 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
             </div>
           )}
 
-          {connectOpen && canConnect && <ConnectInline kind={kind} service={s} mobileKey={mobileKey} onDone={onRefresh} t={t} />}
+          {connectOpen && canConnect && (isEasy
+            ? <EasyConnect key={"easy-" + s.userServiceId} usi={s.userServiceId} t={t} />
+            : <ConnectInline kind={kind} service={s} mobileKey={mobileKey} onDone={onRefresh} t={t} />)}
 
           {!isChild && canDeleteStatus(s.status) && (
             <button className="btn btn--danger" onClick={() => onAskDelete(s)} type="button" style={{ width: "100%" }}>
