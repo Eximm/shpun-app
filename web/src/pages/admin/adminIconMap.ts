@@ -41,6 +41,7 @@ export type AdminNavIconName =
 /** Canonical section -> icon mapping (single entity, single icon). */
 export const ADMIN_SECTION_ICON: Record<AdminTab, AdminNavIconName> = {
   appearance: "palette",
+  connectors: "integration",
   paymentNotices: "info",
   overview: "dashboard",
   reviews: "star",

@@ -1,0 +1,17 @@
+.connector-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));
+  gap:14px; margin-block:16px;
+}
+.connector-grid fieldset {
+  margin:0; padding:16px; min-width:0; border-radius:16px;
+  border:1px solid #819bad55; display:grid; gap:12px; align-content:start;
+}
+.connector-grid legend { padding-inline:6px; font-weight:750; }
+.connector-grid small { opacity:.76; }
+.connector-grid .input { display:block; width:100%; margin-top:5px; }
+.connector-icons { display:flex; flex-wrap:wrap; gap:6px; }
+.connector-icons button {
+  background:transparent; border:1px solid #819bad55; font-size:19px; border-radius:10px;
+  cursor:pointer; width:40px; height:40px;
+}
+.connector-icons button[aria-pressed=true] { border-color:#41b69b; background:#41b69b2b; }

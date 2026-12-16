@@ -43,15 +43,8 @@
   border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:easy-spin .8s linear infinite; }
 @keyframes easy-spin { to { transform:rotate(360deg); } }
 
-/* Centered hero: what this card does, at a glance. */
-.easy-hero { display:grid; justify-items:center; gap:4px; padding:14px 12px 12px; text-align:center; }
-.easy-hero__badge {
-  display:grid; place-items:center; width:56px; height:56px; border-radius:50%; font-size:28px; margin-bottom:4px;
-  background:radial-gradient(circle at 30% 30%,rgba(104,220,202,.35),rgba(55,119,188,.18));
-  box-shadow:0 0 0 1px rgba(104,220,202,.35),0 0 24px rgba(64,210,180,.25);
-}
-.easy-hero__title { font-size:17px; font-weight:800; }
-.easy-hero__sub { font-size:13px; opacity:.75; max-width:32ch; line-height:1.35; }
+.easy-flex-option { margin-block:12px; border:1px solid var(--border, #80dcca45); border-radius:14px; }
+.easy-flex-option summary { padding:14px; cursor:pointer; font-weight:700; }
 .easy-connect__body { display:grid; gap:10px; }
 .easy-choice__item { transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
 .easy-choice__item:hover, .easy-choice__item:focus-visible { transform:translateY(-1px); box-shadow:0 6px 18px rgba(0,0,0,.25); }
@@ -89,7 +82,5 @@
 .shared-device__confirm { display:grid; gap:8px; }
 .shared-device__actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 @media (prefers-reduced-motion:no-preference) {
-  .easy-hero__badge { animation:easy-glow 3s ease-in-out infinite; }
-  @keyframes easy-glow { 50% { box-shadow:0 0 0 1px rgba(104,220,202,.5),0 0 34px rgba(64,210,180,.4); } }
   .shared-devices__body, .shared-device { animation:easy-appear .18s ease-out; }
 }
