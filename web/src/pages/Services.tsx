@@ -1,3 +1,4 @@
+import { ConnectorContext, ConnectorTip, useConnectors } from "../shared/connectors";
 // FILE: web/src/pages/Services.tsx
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -539,20 +540,14 @@ function EasyDownload({ usi, t }: { usi: number; t: T }) {
 }
 
 /** Easy connector: the same «Настроить устройство» flow as Flex, with two ways to get the phone connected. */
-function EasyConnect({ usi, mobileUsi, t }: { usi: number; mobileUsi: number; t: T }) {
+function EasyConnect({ usi, mobileUsi, t, embedded }: { embedded?: boolean; usi: number; mobileUsi: number; t: T }) {
   const [way, setWay] = useState<"choose" | "apk" | "code">("choose");
   const options = [
     { id: "apk" as const, icon: "📲", title: "services.easy.choose_apk", sub: "services.easy.choose_apk_sub" },
     { id: "code" as const, icon: "🔢", title: "services.easy.choose_code", sub: "services.easy.choose_code_sub" },
   ];
-  const chosen = options.find(o => o.id === way);
   return (
     <div className="svc__connect easy-connect">
-      <div className="easy-hero">
-        <span className="easy-hero__badge" aria-hidden="true">{chosen ? chosen.icon : "🛡️"}</span>
-        <div className="easy-hero__title">{chosen ? t(chosen.title) : t("services.easy.title")}</div>
-        <div className="easy-hero__sub">{chosen ? t(chosen.sub) : t("services.easy.hero_sub")}</div>
-      </div>
       <div className="svc__connectBody easy-connect__body">
         {way === "choose" ? (
           <div className="easy-choice" role="group" aria-label={t("services.easy.title")}>
@@ -573,8 +568,8 @@ function EasyConnect({ usi, mobileUsi, t }: { usi: number; mobileUsi: number; t:
             <button type="button" className="btn easy-back" onClick={() => setWay("choose")}>‹ {t("services.easy.back")}</button>
           </>
         )}
-        <SharedDevices t={t} subtitle={t("services.easy.devices_sub")}
-          keys={[{ usi, label: t("services.easy.key_main") }, { usi: mobileUsi, label: t("services.easy.key_mobile") }]} />
+        {!embedded && <SharedDevices t={t} subtitle={t("services.easy.devices_sub")}
+          keys={[{ usi, label: t("services.easy.key_main") }, { usi: mobileUsi, label: t("services.easy.key_mobile") }]} />}
       </div>
     </div>
   );
@@ -590,6 +585,7 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
 }) {
   const tint       = statusTint(s.status);
   const kind       = detectKind(s.category);
+  const connectors = React.useContext(ConnectorContext);
   const easyMode = easyTestMode(s, mobileKey);
   const isEasy = easyMode === "easy";
   const canConnect = (isEasy || (easyMode === "standard" && kind !== "unknown")) && s.status === "active";
@@ -647,12 +643,8 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
           <p>{t("services.easy.waiting")}</p>
         </div>
       )}
-      {mobileKey && easyMode === "standard" && (
-        <div className="svc-row__plusHint">
-          <span className="svc-row__plusHintIcon" aria-hidden="true">📶</span>
-          <p>{t("services.flex_plus.inside_hint")}</p>
-        </div>
-      )}
+      {isEasy && <ConnectorTip tip={connectors.easy} />}
+      {mobileKey && easyMode === "standard" && <ConnectorTip tip={connectors.flex} />}
       {canConnect && !(assistantMode && connectOpen) && (
         <div className="svc-row__quickConnect">
           <button className="btn btn--primary" type="button" onClick={onToggleConnect}>
@@ -707,6 +699,15 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
             </div>
           )}
 
+          {connectOpen && canConnect && !assistantMode && connectors.flexEasy &&
+            !s.parent && s.serviceId === 51 && s.category === "remnawave" &&
+            mobileKey?.serviceId === 50 && mobileKey.parent === s.userServiceId &&
+            mobileKey.category === "remnawave-wl" && mobileKey.status === "active" && (
+              <details className="easy-flex-option">
+                <summary>{t("services.easy.title")}</summary>
+                <EasyConnect embedded key={"flex-easy-" + s.userServiceId} usi={s.userServiceId} mobileUsi={mobileKey.userServiceId} t={t} />
+              </details>
+          )}
           {connectOpen && canConnect && (isEasy
             ? <EasyConnect key={"easy-" + s.userServiceId} usi={s.userServiceId} mobileUsi={mobileKey!.userServiceId} t={t} />
             : <ConnectInline kind={kind} service={s} mobileKey={mobileKey} onDone={onRefresh} t={t} />)}
@@ -818,6 +819,7 @@ function saveGroupsState(v: Record<ServiceKind, boolean>) {
 /* ─── Services page ──────────────────────────────────────────────────────── */
 
 export function Services() {
+  const connectors = useConnectors();
   const { t } = useI18n();
   const { me } = useMe();
   const location = useLocation();
@@ -1074,6 +1076,7 @@ export function Services() {
 
   /* ── Render ── */
   return (
+    <ConnectorContext.Provider value={connectors}>
     <div className={`section services-page${hasServices ? " services-page--has-services" : ""}`}>
 
       <ReturnBonusCard />
@@ -1252,5 +1255,6 @@ export function Services() {
       </Modal>
 
     </div>
+    </ConnectorContext.Provider>
   );
 }

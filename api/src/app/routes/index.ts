@@ -1,3 +1,4 @@
+import { connectorRoutes } from "../../modules/connectors/routes.js";
 ﻿// api/src/app/routes/index.ts
 
 import type { FastifyInstance } from 'fastify'
@@ -37,6 +38,7 @@ export async function registerRoutes(app: FastifyInstance) {
       await adminRoutes(api)
       await appearanceRoutes(api)
       await paymentNoticeRoutes(api)
+      await connectorRoutes(api)
       await promoRoutes(api)
       await promoAdminRoutes(api)
       await reviewsRoutes(api)

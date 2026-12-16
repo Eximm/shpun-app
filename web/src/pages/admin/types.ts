@@ -170,6 +170,7 @@ export const ADMIN_TABS = [
   "reviews",
   "promotions",
   "appearance",
+  "connectors",
   "paymentNotices",
   "broadcasts",
   "orderRules",

@@ -28,6 +28,7 @@ import { ReviewsSection } from "./admin/ReviewsSection";
 import { PromotionsSection } from "./admin/PromotionsSection";
 import { SupportSection } from "./admin/SupportSection";
 import { ADMIN_TABS, type AdminTab } from "./admin/types";
+import { ConnectorsSection } from "./admin/ConnectorsSection";
 import { PaymentNoticesSection } from "./admin/PaymentNoticesSection";
 import { AppearanceSection } from "./admin/AppearanceSection";
 
@@ -62,6 +63,7 @@ export function AdminPage() {
     { tab: "overview", title: t("admin.tab.overview"), subtitle: t("admin.tab.overview.sub"), icon: ADMIN_SECTION_ICON.overview, badge: overview.data.attention.total },
     { tab: "reviews", title: t("admin.tab.reviews"), subtitle: t("admin.tab.reviews.sub"), icon: ADMIN_SECTION_ICON.reviews, badge: overview.data.attention.reviews },
     { tab: "promotions", title: t("admin.tab.promotions"), subtitle: t("admin.tab.promotions.sub"), icon: ADMIN_SECTION_ICON.promotions },
+    { tab: "connectors", title: t("connector.title"), subtitle: t("connector.sub"), icon: ADMIN_SECTION_ICON.connectors },
     { tab: "paymentNotices", title: t("notices.admin_title"), subtitle: t("notices.nav_sub"), icon: ADMIN_SECTION_ICON.paymentNotices },
     { tab: "appearance", title: t("appearance.title"), subtitle: t("appearance.admin_nav_sub"), icon: ADMIN_SECTION_ICON.appearance },
     { tab: "broadcasts", title: t("admin.tab.broadcasts"), subtitle: t("admin.tab.broadcasts.sub"), icon: ADMIN_SECTION_ICON.broadcasts },
@@ -187,6 +189,7 @@ export function AdminPage() {
 
         <section className="admin-workspace" aria-label={activeItem.title}>
           {activeTab === "overview" && <OverviewSection overview={overview} onOpen={openSection} />}
+          {activeTab === "connectors" && <ConnectorsSection />}
           {activeTab === "paymentNotices" && <PaymentNoticesSection />}
           {activeTab === "appearance" && <AppearanceSection />}
           {activeTab === "reviews" && <ReviewsSection />}
