@@ -39,3 +39,6 @@
   .easy-step, .easy-choice, .easy-status { animation:easy-appear .18s ease-out; }
   @keyframes easy-appear { from { opacity:0; transform:translateY(-4px); } }
 }
+.easy-building::after { content:""; display:inline-block; width:12px; height:12px; margin-left:8px; vertical-align:-2px;
+  border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:easy-spin .8s linear infinite; }
+@keyframes easy-spin { to { transform:rotate(360deg); } }

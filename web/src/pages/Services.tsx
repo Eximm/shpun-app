@@ -528,6 +528,7 @@ function EasyDownload({ usi, t }: { usi: number; t: T }) {
   return (
     <div className="easy-step">
       <EasyStatus tone="warn">{t("services.easy.private")}</EasyStatus>
+      {busy && <EasyStatus tone="info"><span className="easy-building">{t("services.easy.building")}</span></EasyStatus>}
       <button className="btn btn--primary" type="button" disabled={busy} aria-busy={busy} onClick={download}>
         {t(busy ? "services.easy.preparing" : "services.easy.download")}
       </button>
