@@ -586,7 +586,7 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
   const tint       = statusTint(s.status);
   const kind       = detectKind(s.category);
   const connectors = React.useContext(ConnectorContext);
-  const easyMode = easyTestMode(s, mobileKey);
+  const easyMode = easyTestMode(s, mobileKey, connectors.easyEnabled === true);
   const isEasy = easyMode === "easy";
   const canConnect = (isEasy || (easyMode === "standard" && kind !== "unknown")) && s.status === "active";
   const assistantMode = new URLSearchParams(window.location.search).get("assistant") === "1";

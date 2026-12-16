@@ -3,8 +3,8 @@ import { apiFetch } from "./api/client";
 import { useI18n } from "./i18n";
 
 export type Tip = { enabled: boolean; icon: string; ru: string; en: string };
-type PublicSettings = { flex: Tip | null; easy: Tip | null; flexEasy: boolean };
-const empty: PublicSettings = { flex: null, easy: null, flexEasy: false };
+type PublicSettings = { easyEnabled: boolean; flex: Tip | null; easy: Tip | null; flexEasy: boolean };
+const empty: PublicSettings = { easyEnabled: false, flex: null, easy: null, flexEasy: false };
 export const ConnectorContext = createContext(empty);
 
 export function useConnectors() {
