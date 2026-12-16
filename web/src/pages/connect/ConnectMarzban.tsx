@@ -11,6 +11,7 @@ import { ServiceNote } from "../../shared/ui/ServiceNote";
 import { useI18n } from "../../shared/i18n";
 import { useMe } from "../../app/auth/useMe";
 import { markFlexPrimaryImport } from "../../shared/flexPrimaryImport";
+import { SharedDevices } from "./SharedDevices";
 
 type Props = {
   usi: number;
@@ -837,24 +838,24 @@ export default function ConnectMarzban({ usi, service, onAssistantStepChange, co
 
       {afterImport && <div className="cm__afterImport">{afterImport}</div>}
 
-      {ready && (
+      {ready && additionalDevicesUsi ? (
+        <div className={assistantMode && assistantStep !== "done" ? "cm__assistantSecondary" : undefined}>
+          <SharedDevices t={t} subtitle={t("services.flex_plus.devices_sub")}
+            keys={[{ usi, label: t("connectMarzban.devices.primary_key") }, { usi: additionalDevicesUsi, label: t("services.flex_plus.next_title") }]} />
+        </div>
+      ) : ready && (
         <div className={`card cm__devicesCard${assistantMode && assistantStep !== "done" ? " cm__assistantSecondary" : ""}`}>
           <div className="card__body cm__devicesCardBody">
             <div className="cm__devicesIntro">
               <span className="cm__devicesIntroIcon" aria-hidden="true">{"\u{1F4F1}"}</span>
               <div>
-                <div className="cm__extraTitle">{t(additionalDevicesUsi ? "connectMarzban.devices.bundle_title" : "connectMarzban.devices.title")}</div>
-                <div className="cm__extraSub">{t(additionalDevicesUsi ? "connectMarzban.devices.choose_key" : "connectMarzban.devices.desc")}</div>
+                <div className="cm__extraTitle">{t("connectMarzban.devices.title")}</div>
+                <div className="cm__extraSub">{t("connectMarzban.devices.desc")}</div>
               </div>
             </div>
-            {additionalDevicesUsi ? (
-              <div className="cm__deviceKeyActions">
-                <button className="btn btn--soft" type="button" onClick={() => openDevices(usi)}>{t("connectMarzban.devices.primary_key")}</button>
-                <button className="btn btn--soft" type="button" onClick={() => openDevices(additionalDevicesUsi)}>{t("services.flex_plus.next_title")}</button>
-              </div>
-            ) : <button className="btn btn--primary cm__devicesManage" type="button" onClick={() => openDevices()}>
+            <button className="btn btn--primary cm__devicesManage" type="button" onClick={() => openDevices()}>
               {t("connectMarzban.devices.manage")}
-            </button>}
+            </button>
           </div>
         </div>
       )}
@@ -926,7 +927,7 @@ export default function ConnectMarzban({ usi, service, onAssistantStepChange, co
             <div className="card__body">
               <div className="modal__head">
                 <div>
-                  <div className="modal__title">{t("connectMarzban.devices.modal_title")}{additionalDevicesUsi ? ` · ${t(devicesUsi === usi ? "connectMarzban.devices.primary_key" : "services.flex_plus.next_title")}` : ""}</div>
+                  <div className="modal__title">{t("connectMarzban.devices.modal_title")}</div>
                   <div className="cm__extraSub">
                     {deviceLimit
                       ? t("connectMarzban.devices.counter").replace("{count}", String(devices.length)).replace("{limit}", String(deviceLimit))

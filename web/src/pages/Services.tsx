@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { bindEasy, normalizeEasyCode, requestEasyApk } from "../shared/api/easy";
 import "./easyTest.css";
 import { easyTestMode } from "../shared/easyTestMode";
+import { SharedDevices } from "./connect/SharedDevices";
 import { apiFetch } from "../shared/api/client";
 import { toast } from "../shared/ui/toast";
 import { toastApiError } from "../shared/ui/toast/toastApiError";
@@ -538,18 +539,21 @@ function EasyDownload({ usi, t }: { usi: number; t: T }) {
 }
 
 /** Easy connector: the same «Настроить устройство» flow as Flex, with two ways to get the phone connected. */
-function EasyConnect({ usi, t }: { usi: number; t: T }) {
+function EasyConnect({ usi, mobileUsi, t }: { usi: number; mobileUsi: number; t: T }) {
   const [way, setWay] = useState<"choose" | "apk" | "code">("choose");
   const options = [
     { id: "apk" as const, icon: "📲", title: "services.easy.choose_apk", sub: "services.easy.choose_apk_sub" },
     { id: "code" as const, icon: "🔢", title: "services.easy.choose_code", sub: "services.easy.choose_code_sub" },
   ];
+  const chosen = options.find(o => o.id === way);
   return (
     <div className="svc__connect easy-connect">
-      <div className="row svc__connectHead">
-        <div className="services-cat__title svc__connectTitle">{t("services.connect.title")}</div>
+      <div className="easy-hero">
+        <span className="easy-hero__badge" aria-hidden="true">{chosen ? chosen.icon : "🛡️"}</span>
+        <div className="easy-hero__title">{chosen ? t(chosen.title) : t("services.easy.title")}</div>
+        <div className="easy-hero__sub">{chosen ? t(chosen.sub) : t("services.easy.hero_sub")}</div>
       </div>
-      <div className="svc__connectBody">
+      <div className="svc__connectBody easy-connect__body">
         {way === "choose" ? (
           <div className="easy-choice" role="group" aria-label={t("services.easy.title")}>
             {options.map(o => (
@@ -565,14 +569,12 @@ function EasyConnect({ usi, t }: { usi: number; t: T }) {
           </div>
         ) : (
           <>
-            <div className="easy-chosen">
-              <span aria-hidden="true">{way === "apk" ? "📲" : "🔢"}</span>
-              <strong>{t(way === "apk" ? "services.easy.choose_apk" : "services.easy.choose_code")}</strong>
-            </div>
             {way === "apk" ? <EasyDownload key={"apk-" + usi} usi={usi} t={t} /> : <EasyBinding key={"bind-" + usi} usi={usi} t={t} />}
             <button type="button" className="btn easy-back" onClick={() => setWay("choose")}>‹ {t("services.easy.back")}</button>
           </>
         )}
+        <SharedDevices t={t} subtitle={t("services.easy.devices_sub")}
+          keys={[{ usi, label: t("services.easy.key_main") }, { usi: mobileUsi, label: t("services.easy.key_mobile") }]} />
       </div>
     </div>
   );
@@ -706,7 +708,7 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
           )}
 
           {connectOpen && canConnect && (isEasy
-            ? <EasyConnect key={"easy-" + s.userServiceId} usi={s.userServiceId} t={t} />
+            ? <EasyConnect key={"easy-" + s.userServiceId} usi={s.userServiceId} mobileUsi={mobileKey!.userServiceId} t={t} />
             : <ConnectInline kind={kind} service={s} mobileKey={mobileKey} onDone={onRefresh} t={t} />)}
 
           {!isChild && canDeleteStatus(s.status) && (
