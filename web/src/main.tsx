@@ -74,7 +74,7 @@ window.addEventListener("appinstalled", () => { window.__pwaInstallPrompt = null
 
 /* ─── PWA service worker ─────────────────────────────────────────────────── */
 
-if (import.meta.env.PROD) {
+if (import.meta.env.PROD && location.pathname !== "/login/easy") {
   import("virtual:pwa-register")
     .then(({ registerSW }) => {
       const RELOAD_KEY      = "pwa:sw-reloaded";
@@ -120,6 +120,9 @@ function routeRank(pathname: string) {
 function AppShell({ children }: { children: React.ReactNode }) {
   const loc   = useLocation();
   const { theme, garlandEnabled } = useAppearance();
+  if (loc.pathname === "/login/easy") {
+    return <main className="app app--login"><div className="container safe">{children}</div></main>;
+  }
   const assistantFlow = loc.pathname === "/assistant" || new URLSearchParams(loc.search).get("assistant") === "1";
   const hideNav = loc.pathname === "/login" || loc.pathname.startsWith("/legal") || assistantFlow;
   const tone = routeTone(loc.pathname);
@@ -330,6 +333,7 @@ if (happImportTarget) {
               <Routes>
                 {/* Публичные маршруты */}
                 <Route path="/login"    element={<Login />} />
+                <Route path="/login/easy" element={<Login key="easy" easy />} />
                 <Route path="/app"      element={<AppPathRedirect />} />
                 <Route path="/legal"    element={<LegalDocs />} />
                 <Route path="/legal/:docKey" element={<LegalDocs />} />
