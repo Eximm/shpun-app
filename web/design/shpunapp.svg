@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>ShpunApp — личный кабинет</title>
+  <defs>
+    <linearGradient id="base" x1="0" y1=".25" x2="1" y2=".7">
+      <stop stop-color="#ba25fa"/><stop offset=".48" stop-color="#4514cb"/><stop offset="1" stop-color="#007efa"/>
+    </linearGradient>
+    <radialGradient id="pink" cx=".19" cy="0" r=".77">
+      <stop stop-color="#ff7bfd"/><stop offset=".45" stop-color="#dc25fc" stop-opacity=".86"/><stop offset="1" stop-color="#8b1cf4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyan" cx="1" cy=".81" r=".68">
+      <stop stop-color="#35fff5"/><stop offset=".48" stop-color="#00dffc" stop-opacity=".86"/><stop offset="1" stop-color="#027eff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#ffd4ff" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#fb39ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="flash">
+      <stop stop-color="#fff"/><stop offset=".1" stop-color="#ffdbff" stop-opacity=".94"/><stop offset=".43" stop-color="#ff88fc" stop-opacity=".42"/><stop offset="1" stop-color="#fe4dff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="silver" x1=".25" y1="0" x2=".76" y2="1">
+      <stop stop-color="#fff"/><stop offset=".34" stop-color="#f6ecff"/><stop offset=".57" stop-color="#fff"/><stop offset="1" stop-color="#c2faff"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".7" y2="1">
+      <stop stop-color="#fe85ff"/><stop offset=".36" stop-color="#7536f9"/><stop offset=".7" stop-color="#2843e6"/><stop offset="1" stop-color="#00dfff"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#fff"/><stop offset=".28" stop-color="#f4a9ff"/><stop offset=".5" stop-color="#fff"/><stop offset=".85" stop-color="#94ffff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#160075" flood-opacity=".72"/>
+    </filter>
+    <g id="star">
+      <circle r="16" fill="url(#flash)"/>
+      <path fill="#fff" d="M0 -7L1 -1 5 0 1 1 0 7 -1 1 -5 0 -1 -1Z"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" fill="url(#base)"/>
+  <rect width="512" height="512" fill="url(#pink)"/>
+  <rect width="512" height="512" fill="url(#cyan)"/>
+  <circle cx="185" cy="149" r="100" fill="url(#aura)" opacity=".65"/>
+  <circle cx="96" cy="374" r="92" fill="url(#aura)" opacity=".46"/>
+  <g fill="#fff" opacity=".32">
+    <path d="M0 385Q59 300 108 271L47 326Z M337 131L469 18 425 61Z M374 351L464 262 512 226Z M452 248L512 185 484 218Z"/>
+  </g>
+  <g opacity=".8" fill="white">
+    <circle cx="0" cy="12" r="1.1" opacity="0.61"/>
+    <circle cx="129" cy="18" r="0.7" opacity="0.66"/>
+    <circle cx="319" cy="254" r="1.7" opacity="0.87"/>
+    <circle cx="57" cy="407" r="0.9" opacity="0.37"/>
+    <circle cx="223" cy="90" r="1.7" opacity="0.60"/>
+    <circle cx="308" cy="407" r="1.3" opacity="0.51"/>
+    <circle cx="236" cy="61" r="0.7" opacity="0.28"/>
+    <circle cx="290" cy="65" r="1.9" opacity="0.60"/>
+    <circle cx="18" cy="46" r="1.9" opacity="0.61"/>
+    <circle cx="281" cy="203" r="1.7" opacity="0.52"/>
+    <circle cx="349" cy="306" r="1.5" opacity="0.47"/>
+    <circle cx="504" cy="343" r="1.3" opacity="0.48"/>
+    <circle cx="139" cy="19" r="1.5" opacity="0.90"/>
+    <circle cx="240" cy="165" r="0.9" opacity="0.80"/>
+    <circle cx="97" cy="330" r="1.9" opacity="0.51"/>
+    <circle cx="413" cy="309" r="1.8" opacity="0.47"/>
+    <circle cx="354" cy="185" r="0.7" opacity="0.31"/>
+    <circle cx="408" cy="356" r="1.3" opacity="0.80"/>
+    <circle cx="190" cy="9" r="0.8" opacity="0.70"/>
+    <circle cx="328" cy="77" r="1.3" opacity="0.72"/>
+    <circle cx="20" cy="452" r="1.1" opacity="0.80"/>
+    <circle cx="496" cy="245" r="1.9" opacity="0.70"/>
+    <circle cx="505" cy="223" r="1.1" opacity="0.28"/>
+    <circle cx="37" cy="412" r="1.4" opacity="0.55"/>
+    <circle cx="244" cy="181" r="0.8" opacity="0.62"/>
+    <circle cx="183" cy="390" r="1.4" opacity="0.32"/>
+    <circle cx="274" cy="75" r="1.2" opacity="0.75"/>
+    <circle cx="149" cy="238" r="2.0" opacity="0.39"/>
+    <circle cx="386" cy="249" r="1.1" opacity="0.49"/>
+    <circle cx="345" cy="457" r="1.2" opacity="0.91"/>
+    <circle cx="47" cy="161" r="0.7" opacity="0.60"/>
+    <circle cx="316" cy="166" r="1.4" opacity="0.59"/>
+    <circle cx="82" cy="155" r="1.1" opacity="0.91"/>
+    <circle cx="234" cy="343" r="1.8" opacity="0.86"/>
+    <circle cx="252" cy="201" r="1.3" opacity="0.55"/>
+    <circle cx="293" cy="498" r="1.7" opacity="0.52"/>
+    <circle cx="315" cy="205" r="0.9" opacity="0.91"/>
+    <circle cx="409" cy="120" r="1.5" opacity="0.32"/>
+    <circle cx="460" cy="304" r="1.0" opacity="0.56"/>
+    <circle cx="468" cy="501" r="1.0" opacity="0.56"/>
+    <circle cx="358" cy="490" r="1.9" opacity="0.70"/>
+    <circle cx="334" cy="378" r="1.7" opacity="0.43"/>
+    <circle cx="405" cy="223" r="0.6" opacity="0.49"/>
+    <circle cx="61" cy="374" r="1.5" opacity="0.52"/>
+    <circle cx="420" cy="55" r="0.6" opacity="0.56"/>
+    <circle cx="19" cy="206" r="1.4" opacity="0.53"/>
+    <circle cx="505" cy="486" r="1.5" opacity="0.85"/>
+    <circle cx="385" cy="409" r="1.8" opacity="0.67"/>
+    <circle cx="414" cy="411" r="1.1" opacity="0.67"/>
+    <circle cx="451" cy="283" r="0.7" opacity="0.89"/>
+    <circle cx="433" cy="77" r="1.6" opacity="0.88"/>
+    <circle cx="296" cy="334" r="1.1" opacity="0.80"/>
+  </g>
+  <use href="#star" transform="translate(82 64) scale(1.3)"/>
+  <use href="#star" transform="translate(182 148) scale(1.5)"/>
+  <use href="#star" transform="translate(426 336) scale(1.3)"/>
+  <use href="#star" transform="translate(411 59) scale(1.2)"/>
+  <use href="#star" transform="translate(95 376) scale(1.1)"/>
+  <g id="symbol">
+    <path filter="url(#shadow)" fill="url(#silver)" transform="translate(256 222) scale(1.04) translate(-256.8 -258.2)" fill-rule="evenodd" d="M257 94Q175 94 92 136C96 250 164 363 257 422C350 363 418 250 422 136Q339 94 257 94Z M257 126Q192 126 128 157C135 249 187 336 257 381C327 336 379 249 386 157Q322 126 257 126Z"/>
+    <path fill="url(#silver)" filter="url(#shadow)" d="M306 108L169 193L271 207L221 287L348 182L238 171Z"/>
+    <g transform="translate(256 378)" filter="url(#shadow)">
+      <circle r="82" fill="url(#glass)" stroke="url(#rim)" stroke-width="8"/>
+      <path fill="#fff" opacity=".14" d="M-74 0A74 74 0 0 1 74 0Q0 -27 -74 16Z"/>
+      <g fill="white">
+        <circle cy="-23" r="23"/>
+        <path d="M-46 34C-41 -3 41 -3 46 34Q46 49 0 49T-46 34Z"/>
+      </g>
+    </g>
+    <use href="#star" transform="translate(317 436) scale(1.45)"/>
+  </g>
+</svg>
