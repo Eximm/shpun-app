@@ -48,10 +48,10 @@ export default defineConfig({
         lang: "ru",
 
         icons: [
-          { src: "/icons/icon-192.png?v=4c2848b", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "/icons/icon-512.png?v=4c2848b", sizes: "512x512", type: "image/png", purpose: "any" },
-          { src: "/icons/icon-192-maskable.png?v=4c2848b", sizes: "192x192", type: "image/png", purpose: "maskable" },
-          { src: "/icons/icon-512-maskable.png?v=4c2848b", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "/icons/icon-192.png?v=c77c852", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-512.png?v=c77c852", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-192-maskable.png?v=c77c852", sizes: "192x192", type: "image/png", purpose: "maskable" },
+          { src: "/icons/icon-512-maskable.png?v=c77c852", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
 
