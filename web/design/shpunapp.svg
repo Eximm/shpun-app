@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>ShpunApp — личный кабинет</title>
+  <defs>
+    <linearGradient id="base" x2="1" y2="1">
+      <stop stop-color="#bf49fc"/>
+      <stop offset=".48" stop-color="#5036dc"/>
+      <stop offset="1" stop-color="#108feb"/>
+    </linearGradient>
+    <radialGradient id="light" cx="100%" cy="100%" r="78%">
+      <stop stop-color="#19e8f8"/>
+      <stop offset="1" stop-color="#1abcff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mint" x2=".5" y2="1">
+      <stop stop-color="#aafff5"/>
+      <stop offset="1" stop-color="#38edd8"/>
+    </linearGradient>
+  </defs>
+  <!-- Full bleed for launcher masks. The standalone web icon uses rounded corners. -->
+  <g id="background">
+    <rect width="512" height="512" fill="url(#base)"/>
+    <rect width="512" height="512" fill="url(#light)"/>
+  </g>
+  <g id="symbol" transform="translate(43.52 43.52) scale(.83)">
+    <path fill="white" transform="translate(18 14) scale(.87)" d="M 421.00,137.19 Q 256.41,50.43 92.62,135.57 C 91.00,207.73 125.86,300.97 181.00,360.16 L 242.62,272.59 L 189.11,314.76 C 156.68,272.59 132.35,215.84 129.11,159.89 Q 229.65,112.86 334.24,134.76 L 265.32,202.05 L 308.30,201.24 L 365.86,150.97 L 383.70,157.46 C 383.70,244.22 336.68,333.41 256.41,373.95 L 229.65,354.49 L 343.97,221.51 L 231.27,210.16 L 280.73,153.41 L 172.89,231.24 L 279.11,246.65 L 199.65,375.57 Q 224.78,404.76 257.22,422.59 C 336.68,378.00 411.27,276.65 421.00,137.19Z"/>
+    <circle cx="343" cy="343" r="79" fill="#282298"/>
+    <circle cx="343" cy="343" r="69" fill="url(#mint)"/>
+    <g fill="#201a75">
+      <circle cx="343" cy="320" r="21"/>
+      <path d="M301 374C301 338 385 338 385 374Q385 381 377 381H309Q301 381 301 374Z"/>
+    </g>
+  </g>
+</svg>
