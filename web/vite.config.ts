@@ -26,7 +26,6 @@ export default defineConfig({
       includeAssets: [
         "icons/icon-192.png",
         "icons/icon-512.png",
-        "icons/icon-512-maskable.png",
         "icons/apple-touch-icon.png",
       ],
 
@@ -45,15 +44,10 @@ export default defineConfig({
         theme_color: "#0b1220",
         lang: "ru",
 
+        // Keep the rounded ShpunApp tile intact when the launcher applies its own shape.
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-          {
-            src: "/icons/icon-512-maskable.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
         ],
       },
 
