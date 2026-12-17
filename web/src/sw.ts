@@ -58,7 +58,7 @@ self.addEventListener("push", (event) => {
 
   const options: NotificationOptions = {
     body,
-    icon: "/icons/icon-192.png?v=4c2848b",
+    icon: "/icons/icon-192.png?v=c77c852",
     badge: "/icons/badge-96.png",
     data: payload.data || {},
   };
