@@ -92,12 +92,30 @@ function BlockView({ block, onImage }: { block: HelpRenderBlock; onImage: (url: 
       return <div className={`help-callout help-callout--${p.tone === "warning" ? "warning" : p.tone === "success" ? "success" : "info"}`}>{String(p.text ?? "")}</div>;
     case "divider":
       return <hr className="help-divider" />;
-    case "button":
+    case "button": {
+      const href = String(p.url ?? "#");
+      const label = String(p.label ?? "");
+      let action;
+      try {
+        const url = new URL(href, window.location.href);
+        const cabinet = url.origin === window.location.origin ||
+          ["https://app.shpun.net", "https://app.shpyn.online"].includes(url.origin);
+        if (cabinet && !url.username && !url.password) {
+          if (["/services", "/services/order"].includes(url.pathname)) {
+            action = <Link className="btn btn--primary" to={url.pathname + url.search + url.hash}>{label}</Link>;
+          } else if (url.pathname === "/updates/ShpunEasy.apk") {
+            action = <a className="btn btn--primary" href={url.pathname} download="ShpunEasy.apk">{label}</a>;
+          }
+        }
+      } catch {
+        // Keep existing behavior for links outside the cabinet routes.
+      }
       return (
         <div className="help-buttonRow">
-          <a className="btn btn--primary" href={String(p.url ?? "#")} target="_blank" rel="noopener noreferrer">{String(p.label ?? "")}</a>
+          {action ?? <a className="btn btn--primary" href={href} target="_blank" rel="noopener noreferrer">{label}</a>}
         </div>
       );
+    }
     case "faq":
       return (
         <div className="help-faq">
