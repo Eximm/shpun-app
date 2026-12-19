@@ -33,6 +33,8 @@ type ServiceCategory = {
   sort_order: number
   badge: string | null
   badge_tone: string
+  /** Сторона бейджа: 'left' — верхний ряд слева, 'right' (по умолчанию) — справа. */
+  badge_position?: 'left' | 'right'
   recommended: boolean
   hidden: boolean
   emoji: string | null
@@ -404,27 +406,40 @@ function CategoryCard({ cat, onClick }: { cat: ServiceCategory; onClick: () => v
         }}
       />
 
-      {cat.recommended && (
-        // При флаге «Рекомендуем» кастомный бейдж встаёт рядом с ним в верхний ряд,
-        // иначе он остаётся справа от заголовка (как раньше).
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-          <div className="so__badgeRecommended" style={{ marginBottom: 0 }}>⭐ {t('servicesOrder.recommended')}</div>
-          {cat.badge && <span className={`chip chip--${cat.badge_tone || 'soft'}`}>{cat.badge}</span>}
-        </div>
-      )}
+      {(() => {
+        // Бейдж: «right» (по умолчанию) — справа, как у остальных карточек: в верхнем ряду
+        // напротив «Рекомендуем», а без него — напротив заголовка. «left» — верхний ряд слева
+        // (рядом с «Рекомендуем», если он включён). Сторона задаётся в админке у бейджа.
+        const badgeLeft = cat.badge_position === 'left'
+        const badgeChip = (extra?: CSSProperties) =>
+          cat.badge ? (
+            <span className={`chip chip--${cat.badge_tone || 'soft'}`} style={{ flexShrink: 0, ...extra }}>
+              {cat.badge}
+            </span>
+          ) : null
+        const showTopRow = cat.recommended || (!!cat.badge && badgeLeft)
+        return (
+          <>
+            {showTopRow && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                {cat.recommended && (
+                  <div className="so__badgeRecommended" style={{ marginBottom: 0 }}>⭐ {t('servicesOrder.recommended')}</div>
+                )}
+                {badgeLeft ? badgeChip() : cat.recommended ? badgeChip({ marginLeft: 'auto' }) : null}
+              </div>
+            )}
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <div style={{ fontWeight: 900, fontSize: 17, display: 'flex', alignItems: 'center', gap: 8 }}>
-          {cat.emoji && <span style={{ fontSize: 22 }}>{cat.emoji}</span>}
-          {cat.title}
-        </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <div style={{ fontWeight: 900, fontSize: 17, display: 'flex', alignItems: 'center', gap: 8 }}>
+                {cat.emoji && <span style={{ fontSize: 22 }}>{cat.emoji}</span>}
+                {cat.title}
+              </div>
 
-        {cat.badge && !cat.recommended && (
-          <span className={`chip chip--${cat.badge_tone || 'soft'}`} style={{ flexShrink: 0, marginLeft: 8 }}>
-            {cat.badge}
-          </span>
-        )}
-      </div>
+              {!showTopRow && badgeChip({ marginLeft: 8 })}
+            </div>
+          </>
+        )
+      })()}
 
       {cat.short_descr?.trim() && <ServiceNote>{cat.short_descr}</ServiceNote>}
 

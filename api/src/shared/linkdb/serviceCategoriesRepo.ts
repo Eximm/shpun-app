@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS service_categories (
   sort_order           INTEGER NOT NULL DEFAULT 100,
   badge                TEXT,
   badge_tone           TEXT NOT NULL DEFAULT 'soft',
+  badge_position       TEXT NOT NULL DEFAULT 'right',
   recommended          INTEGER NOT NULL DEFAULT 0,
   hidden               INTEGER NOT NULL DEFAULT 0,
   emoji                TEXT,
@@ -54,6 +55,7 @@ const migrations = [
   `ALTER TABLE service_categories ADD COLUMN hint_text TEXT`,
   `ALTER TABLE service_categories ADD COLUMN hint_button_label TEXT`,
   `ALTER TABLE service_categories ADD COLUMN hint_button_url TEXT`,
+  `ALTER TABLE service_categories ADD COLUMN badge_position TEXT NOT NULL DEFAULT 'right'`,
 ];
 for (const sql of migrations) {
   try { linkDb.exec(sql); } catch { /* already exists */ }
@@ -71,6 +73,7 @@ export type ServiceCategory = {
   sort_order: number;
   badge: string | null;
   badge_tone: string;
+  badge_position: BadgePosition;
   recommended: boolean;
   hidden: boolean;
   emoji: string | null;
@@ -89,6 +92,13 @@ export type ServiceCategory = {
   updated_at: number;
 };
 
+export type BadgePosition = "left" | "right";
+
+/** Сторона бейджа на карточке; всё, что не "left", считается "right" (поведение по умолчанию). */
+export function normalizeBadgePosition(v: unknown): BadgePosition {
+  return String(v ?? "").trim().toLowerCase() === "left" ? "left" : "right";
+}
+
 /* ─── Helpers ────────────────────────────────────────────────────────────── */
 
 function parseJson<T>(s: any, fallback: T): T {
@@ -106,6 +116,7 @@ function rowToCategory(row: any): Omit<ServiceCategory, "service_ids"> {
     sort_order:            Number(row.sort_order ?? 100),
     badge:                 row.badge ?? null,
     badge_tone:            String(row.badge_tone ?? "soft"),
+    badge_position:        normalizeBadgePosition(row.badge_position),
     recommended:           Number(row.recommended ?? 0) === 1,
     hidden:                Number(row.hidden ?? 0) === 1,
     emoji:                 row.emoji ?? null,
@@ -187,6 +198,7 @@ export function createServiceCategory(data: {
   sort_order?: number;
   badge?: string | null;
   badge_tone?: string;
+  badge_position?: string;
   recommended?: boolean;
   hidden?: boolean;
   emoji?: string | null;
@@ -210,12 +222,12 @@ export function createServiceCategory(data: {
     linkDb.prepare(`
       INSERT INTO service_categories
         (category_key, title, descr, short_descr, connect_kind, sort_order,
-         badge, badge_tone, recommended, hidden,
+         badge, badge_tone, badge_position, recommended, hidden,
          emoji, accent_from, accent_to, card_bg, button_label,
          billing_category_keys, hint_enabled, hint_title, hint_text, hint_button_label, hint_button_url, created_at, updated_at)
       VALUES
         (@category_key, @title, @descr, @short_descr, @connect_kind, @sort_order,
-         @badge, @badge_tone, @recommended, @hidden,
+         @badge, @badge_tone, @badge_position, @recommended, @hidden,
          @emoji, @accent_from, @accent_to, @card_bg, @button_label,
          @billing_category_keys, @hint_enabled, @hint_title, @hint_text, @hint_button_label, @hint_button_url, @now, @now)
     `).run({
@@ -227,6 +239,7 @@ export function createServiceCategory(data: {
       sort_order:            Number(data.sort_order ?? 100),
       badge:                 data.badge ?? null,
       badge_tone:            String(data.badge_tone ?? "soft"),
+      badge_position:        normalizeBadgePosition(data.badge_position),
       recommended:           data.recommended ? 1 : 0,
       hidden:                data.hidden ? 1 : 0,
       emoji:                 data.emoji ?? null,
@@ -261,6 +274,7 @@ export function updateServiceCategory(
     sort_order: number;
     badge: string | null;
     badge_tone: string;
+    badge_position: string;
     recommended: boolean;
     hidden: boolean;
     emoji: string | null;
@@ -291,6 +305,7 @@ export function updateServiceCategory(
         sort_order            = @sort_order,
         badge                 = @badge,
         badge_tone            = @badge_tone,
+        badge_position        = @badge_position,
         recommended           = @recommended,
         hidden                = @hidden,
         emoji                 = @emoji,
@@ -315,6 +330,7 @@ export function updateServiceCategory(
       sort_order:            data.sort_order   ?? existing.sort_order,
       badge:                 "badge"        in data ? (data.badge ?? null)        : existing.badge,
       badge_tone:            data.badge_tone   ?? existing.badge_tone,
+      badge_position:        "badge_position" in data ? normalizeBadgePosition(data.badge_position) : existing.badge_position,
       recommended:           ("recommended" in data ? data.recommended : existing.recommended) ? 1 : 0,
       hidden:                ("hidden"      in data ? data.hidden      : existing.hidden)      ? 1 : 0,
       emoji:                 "emoji"        in data ? (data.emoji ?? null)        : existing.emoji,
