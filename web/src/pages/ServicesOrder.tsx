@@ -404,7 +404,14 @@ function CategoryCard({ cat, onClick }: { cat: ServiceCategory; onClick: () => v
         }}
       />
 
-      {cat.recommended && <div className="so__badgeRecommended">⭐ {t('servicesOrder.recommended')}</div>}
+      {cat.recommended && (
+        // При флаге «Рекомендуем» кастомный бейдж встаёт рядом с ним в верхний ряд,
+        // иначе он остаётся справа от заголовка (как раньше).
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+          <div className="so__badgeRecommended" style={{ marginBottom: 0 }}>⭐ {t('servicesOrder.recommended')}</div>
+          {cat.badge && <span className={`chip chip--${cat.badge_tone || 'soft'}`}>{cat.badge}</span>}
+        </div>
+      )}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
         <div style={{ fontWeight: 900, fontSize: 17, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -412,7 +419,7 @@ function CategoryCard({ cat, onClick }: { cat: ServiceCategory; onClick: () => v
           {cat.title}
         </div>
 
-        {cat.badge && (
+        {cat.badge && !cat.recommended && (
           <span className={`chip chip--${cat.badge_tone || 'soft'}`} style={{ flexShrink: 0, marginLeft: 8 }}>
             {cat.badge}
           </span>

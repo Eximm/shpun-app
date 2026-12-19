@@ -1,7 +1,16 @@
+import { newsFormatOf, newsPlainText } from "../news/newsMarkup";
+
 export type PreviewEventLike = {
   type?: string;
   message?: string | null;
+  meta?: unknown;
 };
+
+/** Message text without markup syntax ("**", "[label](url)"), for previews. */
+function previewSource(e: PreviewEventLike) {
+  const format = newsFormatOf(e.meta);
+  return format === "md" ? newsPlainText(e.message, format) : e.message;
+}
 
 function normalizeType(t: any) {
   return String(t ?? "").trim().toLowerCase();
@@ -75,12 +84,12 @@ export function isForecastEvent(e: PreviewEventLike) {
 
 export function buildHomeNewsPreview(e: PreviewEventLike) {
   return isNewsEvent(e)
-    ? buildNewsPreviewText(e.message, 96)
+    ? buildNewsPreviewText(previewSource(e), 96)
     : buildGenericPreviewText(e.message, 96);
 }
 
 export function buildFeedPreview(e: PreviewEventLike) {
-  if (isNewsEvent(e)) return buildNewsPreviewText(e.message, 165);
+  if (isNewsEvent(e)) return buildNewsPreviewText(previewSource(e), 165);
   if (isForecastEvent(e)) return buildForecastPreviewText(e.message);
   return buildGenericPreviewText(e.message, 140);
 }
