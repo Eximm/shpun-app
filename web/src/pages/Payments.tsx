@@ -665,7 +665,7 @@ export function Payments() {
                     <div style={{
                       fontSize: 13, fontWeight: 800,
                       color: cardMethod ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.92)",
-                      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                      lineHeight: 1.25, overflowWrap: "anywhere",
                     }}>
                       {ps.name || t("payments.methods.name_fallback")}
                     </div>
@@ -715,14 +715,14 @@ export function Payments() {
             >
               <span style={{ fontSize: 20, flexShrink: 0, lineHeight: 1 }}>💳</span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,0.92)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,0.92)", lineHeight: 1.25, overflowWrap: "anywhere" }}>
                   {t("payments.methods.card_transfer")}
                 </div>
                 <div style={{ fontSize: 10, color: "rgba(255,255,255,0.38)", marginTop: 2 }}>
                   {t("payments.methods.type.card")} · {t("payments.methods.card.manual_hint")}
                 </div>
               </div>
-              <div style={{ fontSize: 14, fontWeight: 900, color: "rgba(255,255,255,0.80)", flexShrink: 0, whiteSpace: "nowrap" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,0.80)", flexShrink: 0, whiteSpace: "nowrap" }}>
                 {t("payments.methods.card_open")}
               </div>
               <span className="payments-method__arrow" style={{ fontSize: 14, color: "rgba(255,255,255,0.40)", flexShrink: 0 }}>→</span>

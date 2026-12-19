@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PageBackButton } from '../shared/ui/PageBackButton'
 import { apiFetch } from '../shared/api/client'
 import { useI18n } from '../shared/i18n'
 
@@ -75,7 +76,7 @@ export function PaymentsReceipts() {
   /* ── Render ────────────────────────────────────────────────────────────── */
   return (
     <div className="section miniPage receipts-page">
-      <Link className="btn miniPage__back pageBackButton" to="/payments">{t('paymentsReceipts.back')}</Link>
+      <PageBackButton to="/payments" label={t('paymentsReceipts.back')} />
 
       {/* Шапка */}
       <div className="card miniPage__hero">
