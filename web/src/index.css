@@ -7188,7 +7188,20 @@ button.reviews-star:not(:disabled) {
 .help-callout--warning { border-color: rgba(255,196,90,0.3); background: rgba(255,196,90,0.08); color: rgba(255,228,180,0.9); }
 .help-callout--success { border-color: rgba(43,227,143,0.28); background: rgba(43,227,143,0.08); color: rgba(200,255,225,0.9); }
 .help-divider { margin: 16px 0; border: 0; border-top: 1px solid rgba(255,255,255,0.08); }
-.help-buttonRow { margin-top: 12px; }
+.help-buttonRow { margin-top: 12px; display: flex; }
+/* Article CTA: full-width, adaptive, never rendered as an underlined link */
+.help-buttonRow > .btn {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 46px;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.help-buttonRow > .btn:hover, .help-buttonRow > .btn:focus-visible { text-decoration: none; }
 .help-faq { display: grid; gap: 8px; margin-top: 12px; }
 .help-faq__item { padding: 10px 12px; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: rgba(255,255,255,0.03); }
 .help-faq__q { font-size: 13.5px; font-weight: 900; }
