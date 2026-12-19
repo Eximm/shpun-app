@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PageBackButton } from '../shared/ui/PageBackButton'
 import { apiFetch } from '../shared/api/client'
 import { useI18n } from '../shared/i18n'
 
@@ -62,6 +63,8 @@ function compactId(v: any) { return String(v ?? '').trim() || '—'; }
 function Pager({ page, hasMore, disabled, onPrev, onNext }: {
   page: number; hasMore: boolean; disabled?: boolean; onPrev: () => void; onNext: () => void;
 }) {
+  // Нечего листать (первая страница и дальше пусто) — стрелки не показываем, чтобы не было «мёртвых» кнопок
+  if (page <= 1 && !hasMore) return null
   return (
     <div className="actions actions--2 miniPage__pager">
       <button className="btn" onClick={onPrev} disabled={disabled || page <= 1} type="button">←</button>
@@ -151,7 +154,7 @@ export function PaymentsHistory() {
   /* ── Render ────────────────────────────────────────────────────────────── */
   return (
     <div className="section miniPage payments-history-page">
-      <Link className="btn miniPage__back pageBackButton" to="/payments">{t('paymentsHistory.back')}</Link>
+      <PageBackButton to="/payments" label={t('paymentsHistory.back')} />
 
       {/* Шапка */}
       <div className="card miniPage__hero">

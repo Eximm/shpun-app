@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { PageBackButton } from "../shared/ui/PageBackButton";
 import { useMe } from "../app/auth/useMe";
 import { apiFetch } from "../shared/api/client";
 import { useI18n } from "../shared/i18n";
@@ -393,7 +394,7 @@ export function Referrals() {
 
   return (
     <div className="section miniPage referrals-page">
-      <Link className="btn miniPage__back pageBackButton" to="/">{t("bottomNav.home")}</Link>
+      <PageBackButton to="/" />
       <div className="card miniPage__hero referrals-hero" style={{
         background: "linear-gradient(135deg, rgba(124,92,255,0.12), rgba(77,215,255,0.07))",
         borderColor: "rgba(124,92,255,0.22)",
@@ -445,7 +446,7 @@ export function Referrals() {
               {total > 0 && <span className="chip chip--soft">{total}</span>}
             </div>
             <p className="p miniPage__sectionText">
-              {listLoading ? t("home.loading.text") : total ? t("home.ref.list.v") : t("home.ref.link.v")}
+              {listLoading ? t("home.loading.text") : t("home.ref.list.v")}
             </p>
 
             {listError && <div className="pre" style={{ marginTop: 10 }}>{listError}</div>}
@@ -476,8 +477,8 @@ export function Referrals() {
               ) : (
                 <div className="list__item miniPage__item miniPage__empty">
                   <div className="list__main">
-                    <div className="list__title">{t("home.news.empty.title")}</div>
-                    <div className="list__sub">{t("home.ref.link.v")}</div>
+                    <div className="list__title">{t("referrals.empty.title")}</div>
+                    <div className="list__sub">{t("referrals.empty.sub")}</div>
                   </div>
                 </div>
               )}
