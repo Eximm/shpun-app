@@ -313,6 +313,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
   border-radius: var(--radius-sm);
   font-weight: 700;
   font-size: 14px;
+  /* кнопка-ссылка (<a class="btn">, <Link className="btn">) не должна подчёркиваться как текстовая ссылка */
+  text-decoration: none;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
