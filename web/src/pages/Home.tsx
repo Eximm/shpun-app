@@ -11,7 +11,6 @@ import { toast } from "../shared/ui/toast";
 import { buildHomeNewsPreview } from "../shared/ui/newsPreview";
 import { renderNewsText } from "../shared/ui/newsRichText";
 import { ReturnBonusCard } from "../shared/ui/ReturnBonusCard";
-import { PromoModal } from "./PromoModal";
 import { getTelegramWebApp, isTelegramMiniAppEnv } from "../shared/telegram/sdk";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
@@ -113,8 +112,8 @@ function StatCell({ to, icon, label, value, sub, accent }: {
       : undefined;
 
   return (
-    <div className="snow-tile-frame" data-snow-surface data-snow-key={`home-tile-${icon}`}><Link to={to} style={{
-      display: "block", background: bg,
+    <div className="snow-tile-frame home-statFrame" data-snow-surface data-snow-key={`home-tile-${icon}`}><Link to={to} className="home-statCell" style={{
+      background: bg,
       border: `0.5px solid ${borderColor}`, borderRadius: 13,
       padding: "11px 12px", textDecoration: "none", color: "inherit",
       animation: pulseAnim,
@@ -127,7 +126,8 @@ function StatCell({ to, icon, label, value, sub, accent }: {
       <div style={{ fontSize: 18, fontWeight: 900, color: "rgba(255,255,255,0.92)", lineHeight: 1.2 }}>
         {value}
       </div>
-      {sub && <div style={{ fontSize: 10, color: subColor, marginTop: 3, lineHeight: 1.3 }}>{sub}</div>}
+      {/* Подпись есть всегда (пустая — неразрывный пробел), чтобы плитки в ряду были одной высоты */}
+      <div style={{ fontSize: 10, color: subColor, marginTop: 3, lineHeight: 1.3 }}>{sub || "\u00a0"}</div>
     </Link></div>
   );
 }
@@ -180,7 +180,6 @@ export function Home() {
   const { me, loading, error, refetch } = useMe();
   const formatMoney = useAccountMoney();
 
-  const [promoOpen,   setPromoOpen]   = useState(false);
   const [svcLoading,  setSvcLoading]  = useState(false);
   const [svcError,    setSvcError]    = useState<string | null>(null);
   const [svcSummary,  setSvcSummary]  = useState<ApiSummary | null>(null);
@@ -361,20 +360,15 @@ export function Home() {
   return (
     <div className="section home-page">
 
-      {/* ── Мини-шапка ── */}
-      <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 10 }}>
-        <div style={{
-          width: 34, height: 34, borderRadius: 10, flexShrink: 0,
-          background: "rgba(124,92,255,0.22)", border: "0.5px solid rgba(124,92,255,0.40)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          fontSize: 13, fontWeight: 800, color: "#c4b0ff",
-        }}>
-          {initials}
-        </div>
-        <div style={{ fontSize: 14, fontWeight: 700, color: "rgba(255,255,255,0.78)" }}>
-          {t("home.hello")}{displayName ? `, ${displayName}` : ""} 👋
-        </div>
-      </div>
+      {/* ── Приветствие ── */}
+      <Link to="/profile" className="home-greet" aria-label={t("home.actions.profile")}>
+        <span className="home-greet__avatar" aria-hidden>{initials}</span>
+        <span className="home-greet__text">
+          <span className="home-greet__kicker">{t("home.hello")} 👋</span>
+          <span className="home-greet__name">{displayName || t("home.greet.guest")}</span>
+        </span>
+        <span className="home-greet__chevron" aria-hidden>›</span>
+      </Link>
 
       <ReturnBonusCard />
       {/* ── Акцентный блок: баланс + CTA ── */}
@@ -397,7 +391,7 @@ export function Home() {
       </div>
 
       {/* ── Сетка 2×2 ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7, marginBottom: 8 }}>
+      <div className="home-statGrid">
         <StatCell
           to="/services" icon="🛰️"
           label={t("home.tiles.services")}
@@ -456,11 +450,13 @@ export function Home() {
       <div className="section">
         <div className="card">
           <div className="card__body">
-            <div className="home-block-head">
-              <div>
-                <div className="h1">{t("home.news.title")}</div>
-                <div className="p">{t("home.news.subtitle")}</div>
+            <div className="home-sectionHead">
+              <span className="home-sectionHead__icon" aria-hidden>📰</span>
+              <div className="home-sectionHead__text">
+                <div className="home-sectionHead__title">{t("home.news.title")}</div>
+                <div className="home-sectionHead__sub">{t("home.news.subtitle")}</div>
               </div>
+              <Link to="/feed" className="home-sectionHead__more">{t("home.news.all")} ›</Link>
             </div>
 
             <div className="list home-newsList">
@@ -529,29 +525,6 @@ export function Home() {
           </div>
         </div>
       </div>
-
-      {/* ── Промокод ── */}
-      <div className="section">
-        <div className="card home-promocard">
-          <div className="card__body">
-            <div className="home-block-head">
-              <div>
-                <div className="h1">{t("home.promo.title")}</div>
-                <div className="p">{t("home.promo.sub")}</div>
-              </div>
-            </div>
-            <button className="btn btn--accent home-promoBtn" onClick={() => setPromoOpen(true)}>
-              🎁 {t("promo.apply")}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <PromoModal
-        open={promoOpen}
-        onClose={() => setPromoOpen(false)}
-        onSuccess={() => void refetch?.()}
-      />
 
     </div>
   );

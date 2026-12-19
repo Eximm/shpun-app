@@ -3124,6 +3124,60 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 520px) { .home-head { flex-direction: column; align-items: stretch; } .home-head__title { font-size: 20px; } }
 
 .home-block-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+/* Приветствие: компактная «карточка профиля» вместо голого текста над балансом */
+.home-greet {
+  display: flex; align-items: center; gap: 11px;
+  margin-bottom: 10px; padding: 9px 12px 9px 9px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: linear-gradient(135deg, rgba(124,92,255,0.16), rgba(77,215,255,0.06) 70%), rgba(10,14,22,0.55);
+  box-shadow: 0 10px 26px rgba(0,0,0,0.18);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  color: inherit; text-decoration: none;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+.home-greet:hover { border-color: rgba(124,92,255,0.38); }
+.home-greet:active { transform: scale(0.99); }
+.home-greet__avatar {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px;
+  display: grid; place-items: center;
+  font-size: 13px; font-weight: 900; letter-spacing: 0.02em; color: #fff;
+  background: linear-gradient(135deg, #7c5cff, #4dd7ff);
+  box-shadow: 0 6px 16px rgba(124,92,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.18);
+}
+.home-greet__text { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+.home-greet__kicker { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.55); line-height: 1.2; }
+.home-greet__name {
+  font-size: 16px; font-weight: 900; color: rgba(255,255,255,0.95); line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.home-greet__chevron { flex: 0 0 auto; font-size: 22px; line-height: 1; color: rgba(255,255,255,0.35); }
+
+/* Заголовок блока на главной: иконка + заголовок + описание, отделён от содержимого */
+.home-sectionHead {
+  display: flex; align-items: center; gap: 11px;
+  padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.07);
+}
+.home-sectionHead__icon {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px;
+  display: grid; place-items: center; font-size: 18px; line-height: 1;
+  background: rgba(77,215,255,0.10); border: 1px solid rgba(77,215,255,0.22);
+}
+.home-sectionHead__text { min-width: 0; flex: 1 1 auto; }
+.home-sectionHead__title { font-size: 17px; font-weight: 900; line-height: 1.2; color: rgba(255,255,255,0.95); }
+.home-sectionHead__sub { margin-top: 2px; font-size: 12px; line-height: 1.35; color: rgba(255,255,255,0.52); }
+.home-sectionHead__more {
+  flex: 0 0 auto; padding: 5px 11px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; color: rgba(255,255,255,0.78); text-decoration: none;
+  border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04);
+}
+.home-sectionHead__more:hover { border-color: rgba(77,215,255,0.4); color: #fff; }
+
+/* Плитки 2×2: одинаковая высота в ряду */
+.home-statGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; align-items: stretch; }
+.home-statFrame { display: flex; }
+.home-statCell { display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; box-sizing: border-box; }
 @media (max-width: 520px) { .home-block-head { flex-direction: column; align-items: stretch; } }
 
 /* Tiles */
@@ -3234,15 +3288,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 /* Home: CTA & Promo */
 .home-cta      { margin-top: 12px; }
 .home-cta__btn { width: 100%; border-radius: 16px; font-weight: 900; }
-
-.home-promoBtn {
-  width: 100%;
-  min-height: 48px;
-  border-radius: 16px;
-  font-size: 15px;
-  font-weight: 900;
-  margin-top: 14px;
-}
 
 .home-promoRow { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .home-alert    { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; }
