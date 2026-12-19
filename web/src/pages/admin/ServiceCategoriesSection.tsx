@@ -1,6 +1,6 @@
 // FILE: web/src/pages/admin/ServiceCategoriesSection.tsx
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { apiFetch } from "../../shared/api/client";
 import { useI18n } from "../../shared/i18n";
 import { AdminSectionHeader, ModalShell, ADMIN_SECTION_ICON } from "./shared";
@@ -17,6 +17,7 @@ type ServiceCategory = {
   sort_order: number;
   badge: string | null;
   badge_tone: string;
+  badge_position: "left" | "right";
   recommended: boolean;
   hidden: boolean;
   emoji: string | null;
@@ -90,6 +91,7 @@ const EMPTY_FORM = (): Partial<ServiceCategory> & {
   sort_order:            100,
   badge:                 null,
   badge_tone:            "soft",
+  badge_position:        "right",
   recommended:           false,
   hidden:                false,
   emoji:                 null,
@@ -115,6 +117,14 @@ function CategoryPreview({ form }: { form: ReturnType<typeof EMPTY_FORM> }) {
   const accentTo   = form.accent_to   || PRESETS[0].to;
   const cardBg     = form.card_bg     || "rgba(255,255,255,0.04)";
   const btnLabel   = form.button_label || t("admin.categories.preview.default_button");
+  const badgeLeft  = form.badge_position === "left";
+  const showTopRow = !!form.recommended || (!!form.badge && badgeLeft);
+  const badgeChip  = (extra?: CSSProperties) =>
+    form.badge ? (
+      <span className={`chip chip--${form.badge_tone || "soft"}`} style={{ whiteSpace: "nowrap", flexShrink: 0, ...extra }}>
+        {form.badge}
+      </span>
+    ) : null;
 
   return (
     <div style={{
@@ -124,15 +134,18 @@ function CategoryPreview({ form }: { form: ReturnType<typeof EMPTY_FORM> }) {
       padding: 16,
       marginTop: 8,
     }}>
+      {/* Бейджи — та же раскладка, что на странице заказа */}
+      {showTopRow && (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 6 }}>
+          {form.recommended && <span className="chip chip--accent">⭐ {t("admin.categories.field.recommended")}</span>}
+          {badgeLeft ? badgeChip() : form.recommended ? badgeChip({ marginLeft: "auto" }) : null}
+        </div>
+      )}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
         <div style={{ fontWeight: 700, fontSize: 16 }}>
           {form.emoji ? `${form.emoji} ` : ""}{form.title || t("admin.categories.preview.default_title")}
         </div>
-        {form.badge && (
-          <span className={`chip chip--${form.badge_tone || "soft"}`} style={{ marginLeft: 8, whiteSpace: "nowrap" }}>
-            {form.badge}
-          </span>
-        )}
+        {!showTopRow && badgeChip({ marginLeft: 8 })}
       </div>
       <div style={{ fontSize: 13, opacity: 0.68, marginBottom: 12 }}>
         {form.short_descr || t("admin.categories.preview.default_short")}
@@ -452,6 +465,24 @@ export function ServiceCategoriesSection() {
                         }}
                       >
                         {t(labelKey)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="list__sub" style={{ marginTop: 10, marginBottom: 6 }}>{t("admin.categories.field.badge_position")}</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {(["left", "right"] as const).map((pos) => {
+                    const active = (form.badge_position ?? "right") === pos;
+                    return (
+                      <button
+                        key={pos} type="button"
+                        aria-pressed={active}
+                        disabled={!form.badge}
+                        onClick={() => setForm((p) => ({ ...p, badge_position: pos }))}
+                        className={active ? "btn btn--primary" : "btn"}
+                        style={{ padding: "4px 14px", minHeight: 0, fontSize: 12 }}
+                      >
+                        {t(pos === "left" ? "admin.categories.badge_pos.left" : "admin.categories.badge_pos.right")}
                       </button>
                     );
                   })}

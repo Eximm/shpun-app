@@ -1473,6 +1473,7 @@ export async function adminRoutes(app: FastifyInstance) {
       sort_order:            Number(body?.sort_order ?? 100),
       badge:                 body?.badge ? String(body.badge).trim() : null,
       badge_tone:            String(body?.badge_tone ?? "soft").trim(),
+      badge_position:        String(body?.badge_position ?? "right"),
       recommended:           Boolean(body?.recommended),
       hidden:                Boolean(body?.hidden),
       emoji:                 body?.emoji ? String(body.emoji).trim() : null,
@@ -1511,6 +1512,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if ("sort_order"   in body) data.sort_order   = Number(body.sort_order);
     if ("badge"        in body) data.badge        = body.badge ? String(body.badge).trim() : null;
     if ("badge_tone"   in body) data.badge_tone   = String(body.badge_tone).trim();
+    if ("badge_position" in body) data.badge_position = String(body.badge_position);
     if ("recommended"  in body) data.recommended  = Boolean(body.recommended);
     if ("hidden"       in body) data.hidden       = Boolean(body.hidden);
     if ("service_ids"           in body) data.service_ids           = Array.isArray(body.service_ids) ? body.service_ids.map(Number) : [];
