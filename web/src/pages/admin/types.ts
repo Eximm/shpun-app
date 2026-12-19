@@ -12,6 +12,27 @@ export type BroadcastItem = {
 };
 
 export type ListResp   = { ok: true; items: BroadcastItem[] };
+
+export type NewsStatus = "draft" | "scheduled" | "published" | "hidden";
+export type NewsButtonDraft = { label: string; url: string };
+export type NewsAdminItem = {
+  origin_id: string;
+  ts: number;
+  type?: string;
+  level?: string;
+  title?: string;
+  message?: string;
+  status: NewsStatus;
+  scheduled_at: number | null;
+  push_on_publish: boolean;
+  pushed_at: number | null;
+  updated_at: number | null;
+  format: "md" | "plain";
+  buttons: NewsButtonDraft[];
+  copies: number;
+};
+export type NewsListResp = { ok: true; items: NewsAdminItem[]; counts: Partial<Record<NewsStatus, number>> };
+export type NewsItemResp = { ok: true; item: NewsAdminItem; pushQueued?: boolean };
 export type DeleteResp = { ok: true; originId: string; deleted: number };
 export type HideResp   = { ok: true; originId: string; hidden: boolean; updated: number };
 export type UpdateResp = { ok: true; originId: string; updated: number };

@@ -6,7 +6,8 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../shared/api/client";
 import { useI18n } from "../shared/i18n";
 import { buildFeedPreview, shouldShowFeedMore, isNewsEvent } from "../shared/ui/newsPreview";
-import { renderNewsText } from "../shared/ui/newsRichText";
+import { NewsBody, NewsButtons, renderNewsText } from "../shared/ui/newsRichText";
+import { newsFormatOf } from "../shared/news/newsMarkup";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -356,8 +357,22 @@ export function Feed() {
               </div>
 
               <div className="modal__content">
-                <div className="list__sub feed__fulltext">{renderNewsText(openedEvent.message || "")}</div>
+                {isNewsEvent(openedEvent) ? (
+                  <div className="list__sub feed__fulltext feed__fulltext--rich">
+                    <NewsBody
+                      text={openedEvent.message || ""}
+                      format={newsFormatOf(openedEvent.meta)}
+                      onNavigate={() => setOpenedEvent(null)}
+                    />
+                  </div>
+                ) : (
+                  <div className="list__sub feed__fulltext">{renderNewsText(openedEvent.message || "")}</div>
+                )}
               </div>
+
+              {isNewsEvent(openedEvent) && (
+                <NewsButtons buttons={openedEvent.meta?.buttons} onNavigate={() => setOpenedEvent(null)} />
+              )}
 
               {openedIsForecast && openedLink?.startsWith("/payments") && (
                 <div className="actions actions--1" style={{ marginTop: 14 }}>

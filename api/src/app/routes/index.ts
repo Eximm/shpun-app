@@ -24,6 +24,7 @@ import { supportInternalRoutes } from '../../modules/support/internalRoutes.js'
 import { supportAdminRoutes } from '../../modules/support/adminRoutes.js'
 import { helpRoutes } from '../../modules/help/helpRoutes.js'
 import { gatewayRoutes } from '../../modules/gateway/routes.js'
+import { newsRoutes } from '../../modules/news/routes.js'
 
 export async function registerRoutes(app: FastifyInstance) {
   await app.register(
@@ -52,6 +53,8 @@ export async function registerRoutes(app: FastifyInstance) {
 
       // 🔔 Billing HTTP Push + Notifications
       await pushRoutes(api)
+      // News editor: drafts, scheduling, publication
+      await newsRoutes(api)
     },
     { prefix: '/api' }
   )

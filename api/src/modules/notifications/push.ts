@@ -23,6 +23,7 @@ import {
   recordPushDelivery,
 } from "../../shared/linkdb/notificationsRepo.js";
 import { shmShpunAppAdminStatus } from "../../shared/shm/shmClient.js";
+import { getNews } from "../news/repo.js";
 
 function signaturesMatch(provided: string, expected: string): boolean {
   if (!provided || !expected) return false;
@@ -117,7 +118,7 @@ function endpointTail(endpoint: string, n = 28) {
   return s.length > n ? "…" + s.slice(-n) : s;
 }
 
-async function sendBroadcastPush(event: BillingPushEvent) {
+export async function sendBroadcastPush(event: BillingPushEvent) {
   const rows = stmtListUsersWithPushSubs.all() as Array<{ user_id: number }>;
 
   let totalCandidates = 0;
@@ -453,6 +454,13 @@ export async function pushRoutes(app: FastifyInstance) {
 
     const body = (req.body ?? {}) as any;
     const hidden = Boolean(body?.hidden ?? true);
+
+    // Drafts and scheduled news are hidden by design; the legacy toggle must
+    // not expose them. Their lifecycle is managed via /admin/news.
+    const status = getNews(originId)?.status;
+    if (status === "draft" || status === "scheduled") {
+      return reply.code(409).send({ ok: false, error: "news_not_published" });
+    }
 
     const result = hideBroadcastByOriginId(originId, hidden);
     if (!result.ok) return reply.code(500).send({ ok: false, error: result.error });
