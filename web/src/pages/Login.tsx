@@ -385,6 +385,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
   const [emailTouched,  setEmailTouched]  = useState(false);
   const [registerEmailServerCode, setRegisterEmailServerCode] =
     useState<RegisterEmailClientCode | null>(null);
+  const [existingAccount, setExistingAccount] = useState(false);
   const [registerError, setRegisterError] =
     useState<{ field: RegisterErrorField; message: string } | null>(null);
 
@@ -457,7 +458,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
     partnerError ??
     (authModal === "register" && registerError?.field === "referral" ? registerError.message : "");
   const canPasswordRegister = login.trim().length > 0 && password.trim().length >= 6
-    && (easy || (password2.length > 0 && password === password2)) && !registerEmailCode;
+    && password2.length > 0 && password === password2 && !registerEmailCode;
 
   useEffect(() => {
     if (authModal === "none") return;
@@ -578,6 +579,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
 
   function openModal(next: AuthModal) {
     resetTelegramWidgetUi();
+    setExistingAccount(false);
     setAuthModal(next);
     setPassword(""); setPassword2(""); setShowPassword(false); setShowPassword2(false);
     setPasswordLoginError(null);
@@ -855,7 +857,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
       setRegisterError({ field: "password", message: t("login.err.password_too_short") });
       return;
     }
-    if (!easy && (password2.length === 0 || !passwordsMatch)) {
+    if (password2.length === 0 || !passwordsMatch) {
       setRegisterError({ field: "password", message: t("login.password.mismatch") });
       return;
     }
@@ -889,6 +891,11 @@ export function Login({ easy = false }: { easy?: boolean }) {
       if (info.field === "email") {
         if (emailErrorKey(raw)) setRegisterEmailServerCode(raw as RegisterEmailClientCode);
         setEmailTouched(true);
+      }
+      if (easy && (raw === "login_taken" || raw === "user_exists")) {
+        openModal("login");
+        setExistingAccount(true);
+        return;
       }
       setRegisterError({ field: info.field, message: info.message });
       try {
@@ -1413,8 +1420,9 @@ export function Login({ easy = false }: { easy?: boolean }) {
                 </div>
               </div>
             )}
-            {authModal === "login" && telegramModalChoice}
-            {mode !== "telegram" && authModal === "login" && (
+            {existingAccount && authModal === "login" && <p role="status" className="home-alert">{t("easy.login.existing")}</p>}
+            {authModal === "login" && !existingAccount && telegramModalChoice}
+            {!existingAccount && mode !== "telegram" && authModal === "login" && (
               <div className="loginModalDivider"><span>{t("login.modal.email_divider")}</span></div>
             )}
             {!easy && authModal === "register" && (
@@ -1433,7 +1441,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                   placeholder={authModal === "register" ? t("login.password.login_ph_register") : t("login.password.login_ph")}
                   value={login} onChange={(e) => {
                     setLogin(e.target.value);
-                    if (authModal === "login") setPasswordLoginError(null);
+                    if (authModal === "login") { setExistingAccount(false); setPasswordLoginError(null); }
                     if (authModal === "register") {
                       setEmailTouched(false);
                       setRegisterEmailServerCode(null);
@@ -1504,7 +1512,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
 
               {authModal === "register" && (
                 <>
-                  {!easy && <div className="field loginRegisterStep">
+                  <div className="field loginRegisterStep">
                     <label className="field__label">{t("login.password.register_repeat")}</label>
                     <div className="pwdfield">
                       <input className="input" placeholder={t("login.password.repeat_ph")}
@@ -1521,7 +1529,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                     {password2.length > 0 && !passwordsMatch && (
                       <div className="login__fieldError" role="alert">{t("login.password.mismatch")}</div>
                     )}
-                  </div>}
+                  </div>
                   {(!easy || partnerError || referralFieldError || partnerIdInput || referralAlias) && <div className="loginPartnerCode">
                     {!partnerOpen ? (
                       <button type="button" className="btn login__switchBtn"
@@ -1577,7 +1585,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                   <LoginIcon src={emailIconUrl} className="loginAuthMethodButton__icon loginAuthMethodButton__icon--email" />
                   <span>{loading
                     ? (authModal === "login" ? t("login.password.submit_loading") : t("login.password.register_loading"))
-                    : (authModal === "login" ? t("login.password.submit") : t("login.password.register_submit"))}</span>
+                    : (authModal === "login" ? t(easy ? "easy.login.signin" : "login.password.submit") : t("login.password.register_submit"))}</span>
                 </button>
               </div>
               <div className="login__switchWrap">

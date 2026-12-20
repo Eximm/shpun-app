@@ -17,6 +17,8 @@ const assert=require('node:assert/strict');
     if(req.isNavigationRequest())navigations.push(p);
     if(p==='/api/v1/easy/authorize')return route.fulfill({contentType:'text/html',body:'Consent'});
     if(p==='/api/auth/password' && req.method()==='POST'){
+      if(req.postDataJSON().mode==='register' && req.postDataJSON().login==='existing@gmail.com')
+        return route.fulfill({status:409,json:{ok:false,error:'login_taken'}});
       authenticated=true;
       registered=req.postDataJSON().mode==='register';
     }
@@ -52,10 +54,14 @@ const assert=require('node:assert/strict');
   await page.goto(origin+'/login/easy?screen=register');
   await form.locator('input[autocomplete=username]').fill('fixture@gmail.com');
   const passwords=form.locator('input[autocomplete=new-password]');
-  await passwords.waitFor();
-  assert.equal(await form.locator('input:visible').count(),2);
-  await passwords.fill('test-only');
-  await passwords.press('Enter');
+  await passwords.last().waitFor();
+  assert.equal(await form.locator('input:visible').count(),3);
+  await passwords.first().fill('test-only');
+  await passwords.last().fill('mismatch');
+  assert.ok(await form.locator('button[type=submit]').isDisabled());
+  assert.equal(registered,false);
+  await passwords.last().fill('test-only');
+  await passwords.last().press('Enter');
   await page.getByRole('button',{name:/Отправить код|Send code/}).click();
   assert.ok(registered);
   const code=page.locator('input[autocomplete=one-time-code]');
@@ -70,6 +76,27 @@ const assert=require('node:assert/strict');
   assert.ok(verified);
   assert.equal(new URL(page.url()).searchParams.get('state'),'C'.repeat(43));
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('shpun.easy.login.v1')),null);
-  console.log('Easy signup, rejected code and verified return passed');
+  console.log('Easy signup, mismatched passwords, rejected code and verified return passed');
+  authenticated=false;
+  await page.evaluate(()=>sessionStorage.setItem('shpun.easy.login.v1',JSON.stringify({
+    started:Date.now(),state:'E'.repeat(43),challenge:'F'.repeat(43),pilot:true})));
+  await page.goto(origin+'/login/easy?screen=register');
+  const email=form.locator('input[autocomplete=username]');
+  await email.fill('existing@gmail.com');
+  await passwords.first().fill('test-only');
+  await passwords.last().fill('test-only');
+  await passwords.last().press('Enter');
+  await page.getByText(/У вас уже есть аккаунт ShpunApp|You already have a ShpunApp account/).waitFor();
+  assert.equal(await passwords.count(),0);
+  await form.getByRole('button',{name:/Забыли пароль|Forgot password/}).waitFor();
+  assert.equal(await email.inputValue(),'existing@gmail.com');
+  const current=form.locator('input[autocomplete=current-password]');
+  assert.equal(await current.inputValue(),'');
+  await current.fill('fixture-login');
+  await current.press('Enter');
+  await page.waitForURL(origin+'/api/v1/easy/authorize?**');
+  assert.equal(new URL(page.url()).searchParams.get('state'),'E'.repeat(43));
+  assert.equal(sent,1);
+  console.log('Existing ShpunApp account: login retained, passwords cleared, consent resumed');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

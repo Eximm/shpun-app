@@ -83,6 +83,18 @@ type ApiServiceItem = {
   statusRaw: string
 }
 
+// Only an active, uniquely paired subscription can be imported by Easy.
+function easyOrderRows(rows: ApiServiceItem[]) {
+  return rows.filter(x => !x.parent && x.userServiceId > 0 &&
+    ['active', 'not_paid', 'pending', 'init'].includes(x.status)).map(item => {
+    if (item.status !== 'active') return item
+    const children = rows.filter(x => x.parent === item.userServiceId &&
+      x.serviceId === (item.serviceId === 59 ? 58 : 50))
+    return children.length === 1 && children[0].status === 'active'
+      ? item : { ...item, status: 'pending' as const }
+  })
+}
+
 /* ─── Constants ──────────────────────────────────────────────────────────── */
 
 const HIDDEN_PAYSYSTEMS = new Set(['Telegram Stars Rescue', 'Telegram Stars Karlson'])
@@ -494,6 +506,7 @@ export function ServicesOrder() {
   const [selected, setSelected] = useState<Tariff | null>(null)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<CreateResp['item'] | null>(null)
+  const [otherUnpaid, setOtherUnpaid] = useState(false)
   const [openOrders, setOpenOrders] = useState<ApiServiceItem[]>([])
   const [activePlan, setActivePlan] = useState<{
     tariffId: number
@@ -630,10 +643,11 @@ export function ServicesOrder() {
   const moodSuccess = (seed: string, amt?: number) => getMood('payment_success', { seed, amount: amt }) ?? t('home.toast.balance_added.title')
   const selectedTheme = getCategoryTheme(selectedCat)
 
-  async function pendingOrders() {
+  async function existingOrders() {
     const result = await apiFetch<{ items: ApiServiceItem[] }>('/services')
-    return result.items.filter(item => !item.parent && item.userServiceId > 0 &&
-      ['not_paid', 'pending', 'init'].includes(item.status))
+    const rows = easyOrderRows(result.items)
+    setOtherUnpaid(rows.filter(x => x.status === 'not_paid').length > 1)
+    return rows
   }
 
   async function resumeOrder(order: ApiServiceItem) {
@@ -643,12 +657,6 @@ export function ServicesOrder() {
       try { await loadPaysystems() }
       catch { setErr(t('servicesOrder.pay.none')) }
     }
-  }
-
-  function selectEasyPlan(plan: Tariff, pending: ApiServiceItem[]) {
-    setSelected(plan)
-    const existing = pending.find(item => item.serviceId === plan.serviceId)
-    if (existing) void resumeOrder(existing)
   }
 
   async function loadAll() {
@@ -663,14 +671,34 @@ export function ServicesOrder() {
 
       const catalog = tariffResp.items || []
       if (easyMode) {
-        const [flags, pending] = await Promise.all([apiFetch<EasyConnectors>('/connectors'), pendingOrders()])
-        setOpenOrders(pending)
+        const [flags, pending] = await Promise.all([apiFetch<EasyConnectors>('/connectors'), existingOrders()])
         const available = easyCatalog(catalog, flags).filter(plan => {
           const key = resolveCategoryKey(plan.category, catResp.items, plan.serviceId)
           return catResp.items.some(cat => cat.category_key === key && !cat.hidden)
         })
-        setTariffs(available)
-        if (available.length === 1) selectEasyPlan(available[0], pending)
+        const requested = query.getAll('usi')
+        const matching = pending.filter(item => available.some(plan => plan.serviceId === item.serviceId))
+        if (requested.length) {
+          const match = matching.filter(x => String(x.userServiceId) === requested[0])
+          if (requested.length !== 1 || match.length !== 1) {
+            setTariffs([])
+            setErr(t('easy.order.unavailable'))
+            return
+          }
+          const order = match[0]
+          const plan = available.find(x => x.serviceId === order.serviceId)!
+          setTariffs([plan])
+          setSelected(plan)
+          await resumeOrder(order)
+        } else {
+          const unfinished = matching.filter(x => x.status !== 'active')
+          setOpenOrders(unfinished)
+          setTariffs(available)
+          if (unfinished.length === 1) {
+            setSelected(available.find(x => x.serviceId === unfinished[0].serviceId)!)
+            await resumeOrder(unfinished[0])
+          } else if (!unfinished.length && available.length === 1) setSelected(available[0])
+        }
       } else setTariffs(catalog)
       setCategories(catResp.items || [])
     } catch (e: any) {
@@ -727,7 +755,7 @@ export function ServicesOrder() {
         const [catalog, flags, pending] = await Promise.all([
           apiFetch<{items: Tariff[]}>('/services/order'),
           apiFetch<EasyConnectors>('/connectors'),
-          pendingOrders(),
+          existingOrders(),
         ])
         const fresh = easyCatalog(catalog.items, flags).find(t => t.serviceId === selected.serviceId)
         if (!fresh || Number(fresh.price) !== selected.price || fresh.currency !== selected.currency ||
@@ -737,9 +765,10 @@ export function ServicesOrder() {
           setErr(t('easy.order.changed'))
           return
         }
-        const existing = pending.find(x => x.serviceId === selected.serviceId)
-        if (existing) {
-          await resumeOrder(existing)
+        const existing = pending.filter(x => x.serviceId === selected.serviceId && x.status !== 'active')
+        if (existing.length) {
+          if (existing.length === 1) await resumeOrder(existing[0])
+          else { resetSelection(); await loadAll() }
           return
         }
       }
@@ -762,7 +791,7 @@ export function ServicesOrder() {
         }),
       })
 
-      const item = r.item
+      const item = easyMode && r.item.status === 'active' ? { ...r.item, status: 'pending' } : r.item
       const status = String(item?.status || '').toLowerCase()
       scrollToPayment.current = additionalFor !== undefined && (status === 'not_paid' || needTopup > 0)
       setActivePlan(null)
@@ -923,7 +952,7 @@ export function ServicesOrder() {
 
     try {
       const r = await apiFetch<{ ok: true; items: ApiServiceItem[] }>('/services')
-      const item = (r.items || []).find((x) => x.userServiceId === created.userServiceId)
+      const item = (easyMode ? easyOrderRows(r.items) : r.items || []).find((x) => x.userServiceId === created.userServiceId)
 
       if (easyMode && item && item.serviceId !== created.serviceId) return
       if (easyMode && item?.status === 'not_paid' && created.status !== 'not_paid') {
@@ -1219,9 +1248,20 @@ export function ServicesOrder() {
         <section className="section" style={{maxWidth:460, margin:'16px auto'}}>
           {topError && <div role="alert" className="pre">{topError}</div>}
           {!selected && !topError && tariffs.length === 0 && <p className="p">{t('servicesOrder.no_categories')}</p>}
-          {!selected && tariffs.map(plan =>
+          {created && shouldShowPay && otherUnpaid && <p role="status" className="home-alert">{t('easy.order.shared')}</p>}
+          {created && <div className="chip chip--accent">{selected?.title} №{created.userServiceId}</div>}
+          {!selected && openOrders.map(order =>
+            <button type="button" className="btn" key={order.userServiceId} style={{width:'100%',marginBottom:10}}
+              onClick={() => {
+                setSelected(tariffs.find(x => x.serviceId === order.serviceId)!)
+                void resumeOrder(order)
+              }}>
+              {tariffs.find(x => x.serviceId === order.serviceId)?.title} №{order.userServiceId} · {t('easy.order.resume')}
+            </button>
+          )}
+          {!selected && openOrders.length === 0 && tariffs.map(plan =>
             <button type="button" key={plan.serviceId} className="btn" style={{width:'100%',marginBottom:10}}
-              onClick={() => selectEasyPlan(plan, openOrders)}>
+              onClick={() => setSelected(plan)}>
               {plan.title} · {fmtMoney(plan.price, plan.currency)} / {plan.periodHuman}
             </button>
           )}
