@@ -821,7 +821,7 @@ export function ServicesOrder() {
     }
   }
 
-  async function tryOpenPayment(url: string): Promise<boolean> {
+  async function tryOpenPayment(url: string): Promise<boolean | null> {
     const tg = getTelegramWebApp()
 
     if (tg?.openLink) {
@@ -834,7 +834,9 @@ export function ServicesOrder() {
     }
 
     try {
-      return !!window.open(url, '_blank', 'noopener,noreferrer')
+      // With noopener, browsers can return null even when payment opened successfully.
+      const handle = window.open(url, '_blank', 'noopener,noreferrer')
+      return easyMode && handle === null ? null : !!handle
     } catch {
       return false
     }
@@ -862,7 +864,9 @@ export function ServicesOrder() {
     setOpeningPay(false)
     setOverlayOpen(true)
 
-    if (opened) {
+    if (opened === null) {
+      setWaitMsg(t('servicesOrder.status.pay_opened'))
+    } else if (opened) {
       setWaitMsg(t('servicesOrder.status.pay_opened'))
       toast.info(t('servicesOrder.pay.opening'), { description: moodChecking(seed) })
     } else {
@@ -883,6 +887,7 @@ export function ServicesOrder() {
 
     setOpeningPay(false)
 
+    if (opened === null) return
     if (!opened) {
       setPayOpenError(t('servicesOrder.pay.blocked'))
       toast.error(t('servicesOrder.pay.browser_blocked'), { description: t('servicesOrder.pay.browser_blocked.desc') })
@@ -910,6 +915,11 @@ export function ServicesOrder() {
       const item = (r.items || []).find((x) => x.userServiceId === created.userServiceId)
 
       if (easyMode && item && item.serviceId !== created.serviceId) return
+      if (easyMode && item?.status === 'not_paid' && created.status !== 'not_paid') {
+        await loadPaysystems()
+        setCreated(cur => cur?.userServiceId === item.userServiceId && cur.status !== 'active' ? item : cur)
+        return
+      }
       if (easyMode && item?.status === 'pending') {
         setOverlayOpen(false)
         setCreated(cur => cur?.userServiceId === item.userServiceId && cur.status !== 'active' ? item : cur)
@@ -1102,7 +1112,7 @@ export function ServicesOrder() {
                 </div>
 
                 <div className="modal__content">
-                  <p className="p">{payOpenError ? t('servicesOrder.pay.open_manually') : t('servicesOrder.pay.complete_then_check')}</p>
+                  <p className="p">{payOpenError ? t('servicesOrder.pay.open_manually') : easyMode ? t('easy.order.pay') : t('servicesOrder.pay.complete_then_check')}</p>
 
                   {payOpenError && (
                     <div className="pre" style={{ marginTop: 10, borderColor: 'rgba(255,77,109,0.28)' }}>
@@ -1110,7 +1120,7 @@ export function ServicesOrder() {
                     </div>
                   )}
 
-                  {lastPayUrl && (
+                  {lastPayUrl && !easyMode && (
                     <div className="pre" style={{ marginTop: 10, wordBreak: 'break-all', userSelect: 'text', fontSize: 12 }}>
                       {lastPayUrl}
                     </div>
@@ -1492,7 +1502,7 @@ export function ServicesOrder() {
                     </button>}
                   </div>
 
-                  {lastPayUrl && (
+                  {lastPayUrl && !easyMode && (
                     <div className="pre" style={{ marginTop: 10, wordBreak: 'break-all', opacity: 0.55, fontSize: 11 }}>
                       {lastPayUrl}
                     </div>

@@ -11,9 +11,14 @@ const assert=require('node:assert/strict');
   let easy=true,flex=false,price=50,status='not_paid';
   const orders=[],errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',route=>{
+  const payments=[];
+  await page.context().route('**/*',route=>{
     const req=route.request(),u=new URL(req.url()),p=u.pathname;
     if(u.origin!==origin)return route.abort();
+    if(p==='/fakepay'){
+      payments.push(u.searchParams.get('amount'));
+      return route.fulfill({contentType:'text/html',body:'Fixture payment'});
+    }
     const ok=data=>route.fulfill({json:{ok:true,...data}});
     if(p==='/api/me')return ok({profile:{id:5,login:'fixture'},balance:{amount:0,currency:'RUB'}});
     if(p==='/api/connectors')return ok({easyEnabled:easy,flexEasy:flex});
@@ -30,7 +35,7 @@ const assert=require('node:assert/strict');
         price:serviceId===59?price:200,currency:'RUB',periodRaw:'1',periodHuman:'1 мес'}))});
     }
     if(p==='/api/services')return ok({items:orders.length ? [{userServiceId:999,serviceId:59,status}] : []});
-    if(p==='/api/payments/paysystems')return ok({items:[{name:'FixtureBank',shm_url:origin+'/fakepay'}]});
+    if(p==='/api/payments/paysystems')return ok({items:[{name:'FixtureBank',shm_url:origin+'/fakepay?amount={amount}'}]});
     if(p.startsWith('/api/'))return ok({items:[]});
     if(p==='/services/order')return route.fulfill({path:join(__dirname,'../dist/index.html')});
     if(/^\/assets\/[a-zA-Z0-9_.-]+$/.test(p))return route.fulfill({path:join(__dirname,'../dist',p)});
@@ -57,6 +62,16 @@ const assert=require('node:assert/strict');
     await btn(/Plan 59.*Продолжить заказ/).click();
     await page.getByText(/FixtureBank/).first().waitFor();
     assert.deepEqual(orders,[59]);
+    const paymentPage=page.context().waitForEvent('page',{timeout:5000});
+    await page.getByText(/FixtureBank/).first().click();
+    const bank=await paymentPage;
+    await bank.waitForLoadState();
+    assert.deepEqual(payments,['60']);
+    await bank.close();
+    await page.bringToFront();
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    assert.equal(await page.getByText(/Подписка активна/).count(),0);
+    assert.equal(await page.getByText(/Откройте ссылку вручную/).count(),0);
     status='pending';
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await page.getByText(/Проверяем статус заказа/).waitFor();
