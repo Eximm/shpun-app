@@ -379,10 +379,11 @@ function ProfileSwitch({ checked, disabled }: { checked?: boolean; disabled?: bo
 
 /* ─── Email Verify Modal ─────────────────────────────────────────────────── */
 
-export function EmailVerifyModal({ open, email, onClose, onVerified, onChangeEmail, onLater, t }: {
+export function EmailVerifyModal({ open, email, autoSend = false, onClose, onVerified, onChangeEmail, onLater, t }: {
   open: boolean;
   email: string;
   onClose: () => void;
+  autoSend?: boolean;
   onVerified: () => void;
   onChangeEmail?: () => void;
   onLater?: () => void;
@@ -418,6 +419,14 @@ export function EmailVerifyModal({ open, email, onClose, onVerified, onChangeEma
   useEffect(() => { if (state === "sent") setTimeout(() => codeInputRef.current?.focus(), 100); }, [state]);
 
   function handleClose() { if (state === "success") clearPendingEmailVerification(email); setCode(""); setCodeError(null); onClose(); }
+
+  // Easy: send once after a successful new registration. Reopening or retrying is explicit.
+  const sentFor = useRef("")
+  useEffect(() => {
+    if (!autoSend || !open || !email || sentFor.current === email) return
+    sentFor.current = email
+    if (!getPendingEmailVerificationAt(email) && getCooldownLeft(email) <= 0) void sendCode()
+  }, [autoSend, open, email])
 
   async function sendCode() {
     if (cooldown > 0 || sending) return;

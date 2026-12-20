@@ -1,4 +1,5 @@
 ﻿// FILE: web/src/main.tsx
+import "./easy-account.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import {
@@ -120,8 +121,8 @@ function routeRank(pathname: string) {
 function AppShell({ children }: { children: React.ReactNode }) {
   const loc   = useLocation();
   const { theme, garlandEnabled } = useAppearance();
-  if (loc.pathname === "/login/easy") {
-    return <main className="app app--login"><div className="container safe">{children}</div></main>;
+  if (loc.pathname === "/login/easy" || (loc.pathname === "/services/order" && new URLSearchParams(loc.search).get("source") === "easy")) {
+    return <main className="app app--login easy-flow"><div className="container safe">{children}</div></main>;
   }
   const assistantFlow = loc.pathname === "/assistant" || new URLSearchParams(loc.search).get("assistant") === "1";
   const hideNav = loc.pathname === "/login" || loc.pathname.startsWith("/legal") || assistantFlow;

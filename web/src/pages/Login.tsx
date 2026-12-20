@@ -1,5 +1,6 @@
 ﻿// FILE: web/src/pages/Login.tsx
 
+import { EmailVerifyModal } from "./Profile";
 import { resumeEasyLogin } from "../shared/easyLogin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -348,6 +349,8 @@ function LangSwitch({ lang, setLang, ariaLabel }: { lang: "ru" | "en"; setLang: 
 /* ─── Login ──────────────────────────────────────────────────────────────── */
 
 export function Login({ easy = false }: { easy?: boolean }) {
+  const [verifyAddress, setVerifyAddress] = useState("");
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const [invalidEasy, setInvalidEasy] = useState(() => easy && !resumeEasyLogin(false));
   function continueEasy() {
     if (!easy) return false;
@@ -371,7 +374,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
   const [telegramFinishing, setTelegramFinishing] = useState(false);
 
   // ── Modal & auth fields ───────────────────────────────────────────────────
-  const [authModal,     setAuthModal]     = useState<AuthModal>(easy && !invalidEasy ? "login" : "none");
+  const [authModal,     setAuthModal]     = useState<AuthModal>(easy && !invalidEasy ? (new URLSearchParams(location.search).get("screen") === "register" ? "register" : "login") : "none");
   const [login,         setLogin]         = useState("");
   const [clientName,    setClientName]    = useState("");
   const [password,      setPassword]      = useState("");
@@ -382,6 +385,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
   const [emailTouched,  setEmailTouched]  = useState(false);
   const [registerEmailServerCode, setRegisterEmailServerCode] =
     useState<RegisterEmailClientCode | null>(null);
+  const [existingAccount, setExistingAccount] = useState(false);
   const [registerError, setRegisterError] =
     useState<{ field: RegisterErrorField; message: string } | null>(null);
 
@@ -575,6 +579,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
 
   function openModal(next: AuthModal) {
     resetTelegramWidgetUi();
+    setExistingAccount(false);
     setAuthModal(next);
     setPassword(""); setPassword2(""); setShowPassword(false); setShowPassword2(false);
     setPasswordLoginError(null);
@@ -744,7 +749,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
   }
 
   // ── Telegram ──────────────────────────────────────────────────────────────
-  async function goAfterAuth(r?: AuthResponse, provider?: string): Promise<boolean> {
+  async function goAfterAuth(r?: AuthResponse, provider?: string, registeredEmail?: string): Promise<boolean> {
     if (!r || !(r as any).ok) {
       clearAuthPending();
       const raw = String((r as any)?.error ?? "") || "login_failed";
@@ -770,6 +775,13 @@ export function Login({ easy = false }: { easy?: boolean }) {
       clearAuthPending();
       toast.error(t("login.toast.error_title"), { description: t("login.auth.finish_failed") });
       return false;
+    }
+    if (easy && registeredEmail) {
+      clearAuthPending();
+      closeModal();
+      setVerifyAddress(registeredEmail);
+      setVerifyOpen(true);
+      return true;
     }
     if (continueEasy()) return true;
     nav(String(loc?.state?.from ?? "").trim() || "/", { replace: true });
@@ -868,7 +880,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
         },
       });
       setRegisterError(null);
-      await goAfterAuth(r, "password");
+      await goAfterAuth(r, "password", normalizeEmailInput(login));
     } catch (e: unknown) {
       clearAuthPending();
       // `register_failed` is a code-shaped fallback so classify() resolves it to
@@ -879,6 +891,11 @@ export function Login({ easy = false }: { easy?: boolean }) {
       if (info.field === "email") {
         if (emailErrorKey(raw)) setRegisterEmailServerCode(raw as RegisterEmailClientCode);
         setEmailTouched(true);
+      }
+      if (easy && (raw === "login_taken" || raw === "user_exists")) {
+        openModal("login");
+        setExistingAccount(true);
+        return;
       }
       setRegisterError({ field: info.field, message: info.message });
       try {
@@ -1378,7 +1395,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
 
   // Password (login / register) modal
   const passwordModal = authModal === "login" || authModal === "register" ? (
-    createPortal(<div className="modal loginAuthModal" role="dialog" aria-modal="true">
+    createPortal(<div className={easy ? "modal loginAuthModal easy-auth" : "modal loginAuthModal"} role="dialog" aria-modal="true">
       <div className="card modal__card loginAuthModal__card">
         <div ref={authModalBodyRef} className="card__body">
           <div className="modal__head">
@@ -1386,7 +1403,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
               <div className="modal__title">
                 {authModal === "login"
                   ? t("login.password.form_title_login")
-                  : t("login.password.form_title_register")}
+                  : t(easy ? "easy.login.create" : "login.password.form_title_register")}
               </div>
             </div>
             <button type="button" className="btn modal__close" onClick={closeModal}
@@ -1403,11 +1420,12 @@ export function Login({ easy = false }: { easy?: boolean }) {
                 </div>
               </div>
             )}
-            {authModal === "login" && telegramModalChoice}
-            {mode !== "telegram" && authModal === "login" && (
+            {existingAccount && authModal === "login" && <p role="status" className="home-alert">{t("easy.login.existing")}</p>}
+            {authModal === "login" && !existingAccount && telegramModalChoice}
+            {!existingAccount && mode !== "telegram" && authModal === "login" && (
               <div className="loginModalDivider"><span>{t("login.modal.email_divider")}</span></div>
             )}
-            {authModal === "register" && (
+            {!easy && authModal === "register" && (
               <p className="p" style={{ margin: "0 0 16px" }}>
                 {t("login.password.register_intro")}
               </p>
@@ -1423,7 +1441,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                   placeholder={authModal === "register" ? t("login.password.login_ph_register") : t("login.password.login_ph")}
                   value={login} onChange={(e) => {
                     setLogin(e.target.value);
-                    if (authModal === "login") setPasswordLoginError(null);
+                    if (authModal === "login") { setExistingAccount(false); setPasswordLoginError(null); }
                     if (authModal === "register") {
                       setEmailTouched(false);
                       setRegisterEmailServerCode(null);
@@ -1443,7 +1461,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                 )}
               </div>
 
-              {authModal === "register" && (
+              {!easy && authModal === "register" && (
                 <div className="field loginRegisterStep loginRegisterStep__optional">
                   <label className="field__label">{t("login.password.client")}</label>
                   <input className="input" placeholder={t("login.password.client_ph")}
@@ -1512,7 +1530,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                       <div className="login__fieldError" role="alert">{t("login.password.mismatch")}</div>
                     )}
                   </div>
-                  <div className="loginPartnerCode">
+                  {(!easy || partnerError || referralFieldError || partnerIdInput || referralAlias) && <div className="loginPartnerCode">
                     {!partnerOpen ? (
                       <button type="button" className="btn login__switchBtn"
                         onClick={() => { setPartnerError(null); setPartnerOpen(true); }} disabled={loading}>
@@ -1547,7 +1565,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                         </div>
                       </div>
                     )}
-                  </div>
+                  </div>}
                   {!partnerError && referralFieldError && (
                     <div className="login__fieldError" role="alert">{referralFieldError}</div>
                   )}
@@ -1567,7 +1585,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                   <LoginIcon src={emailIconUrl} className="loginAuthMethodButton__icon loginAuthMethodButton__icon--email" />
                   <span>{loading
                     ? (authModal === "login" ? t("login.password.submit_loading") : t("login.password.register_loading"))
-                    : (authModal === "login" ? t("login.password.submit") : t("login.password.register_submit"))}</span>
+                    : (authModal === "login" ? t(easy ? "easy.login.signin" : "login.password.submit") : t(easy ? "easy.login.create" : "login.password.register_submit"))}</span>
                 </button>
               </div>
               <div className="login__switchWrap">
@@ -1577,7 +1595,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                 </button>
               </div>
             </form>
-            {authModal === "register" && mode !== "telegram" && (
+            {!easy && authModal === "register" && mode !== "telegram" && (
               <>
                 <div className="loginModalDivider"><span>{t("login.modal.telegram_register_divider")}</span></div>
                 {telegramModalChoice}
@@ -1602,6 +1620,18 @@ export function Login({ easy = false }: { easy?: boolean }) {
         </div>
       </div>
     );
+  }
+
+  if (verifyAddress && !invalidEasy) {
+    return <section className="section card easy-verify"><div className="card__body">
+      <h1>Shpun Easy</h1>
+      <button type="button" className="btn btn--primary" onClick={() => setVerifyOpen(true)}>
+        {t("profile.email.verify.modal.title_idle")}
+      </button>
+      <EmailVerifyModal autoSend open={verifyOpen} email={verifyAddress} t={t}
+        onClose={() => setVerifyOpen(false)}
+        onVerified={() => { setVerifyOpen(false); continueEasy(); }} />
+    </div></section>;
   }
 
   if (invalidEasy) {
