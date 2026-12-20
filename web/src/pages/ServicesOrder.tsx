@@ -12,6 +12,8 @@ import { getMood } from '../shared/payments-mood'
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
+import { easyCatalog, type EasyConnectors } from '../shared/easyCatalog'
+
 type Tariff = {
   serviceId: number
   category: string
@@ -74,6 +76,8 @@ type OrderConflict = {
 }
 
 type ApiServiceItem = {
+  serviceId: number
+  parent?: number | null
   userServiceId: number
   status: 'active' | 'blocked' | 'pending' | 'not_paid' | 'removed' | 'error' | 'init'
   statusRaw: string
@@ -472,8 +476,9 @@ export function ServicesOrder() {
   const { t, locale } = useI18n()
   const { me, loading: meLoading, error: meError, refetch } = useMe()
   const query = useMemo(() => new URLSearchParams(window.location.search), [])
-  const assistantMode = query.get('assistant') === '1'
-  const requestedKind = String(query.get('kind') || '').trim()
+  const easyMode = query.get('source') === 'easy'
+  const assistantMode = !easyMode && query.get('assistant') === '1'
+  const requestedKind = easyMode ? '' : String(query.get('kind') || '').trim()
 
   const balanceAmount = nnum(me?.balance?.amount)
   const currency = String(me?.balance?.currency || 'RUB')
@@ -489,6 +494,7 @@ export function ServicesOrder() {
   const [selected, setSelected] = useState<Tariff | null>(null)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<CreateResp['item'] | null>(null)
+  const [openOrders, setOpenOrders] = useState<ApiServiceItem[]>([])
   const [activePlan, setActivePlan] = useState<{
     tariffId: number
     userServiceId: number
@@ -560,9 +566,10 @@ export function ServicesOrder() {
 
   const shouldShowPay = useMemo(() => {
     if (!created) return false
+    if (easyMode) return created.status === 'not_paid' && needTopup > 0
     if (needTopup > 0) return true
     return String(created.status || '').toLowerCase() === 'not_paid'
-  }, [created, needTopup])
+  }, [created, needTopup, easyMode])
 
   useEffect(() => {
     const dialog = duplicateDialog.current
@@ -623,6 +630,21 @@ export function ServicesOrder() {
   const moodSuccess = (seed: string, amt?: number) => getMood('payment_success', { seed, amount: amt }) ?? t('home.toast.balance_added.title')
   const selectedTheme = getCategoryTheme(selectedCat)
 
+  async function pendingOrders() {
+    const result = await apiFetch<{ items: ApiServiceItem[] }>('/services')
+    return result.items.filter(item => !item.parent && item.userServiceId > 0 &&
+      ['not_paid', 'pending', 'init'].includes(item.status))
+  }
+
+  async function resumeOrder(order: ApiServiceItem) {
+    setCreated(order)
+    setDetailsCollapsed(true)
+    if (order.status === 'not_paid') {
+      try { await loadPaysystems() }
+      catch { setErr(t('servicesOrder.pay.none')) }
+    }
+  }
+
   async function loadAll() {
     setLoading(true)
     setErr(null)
@@ -633,7 +655,12 @@ export function ServicesOrder() {
         apiFetch<{ ok: true; items: ServiceCategory[] }>('/services/categories').catch(() => ({ ok: true as const, items: [] })),
       ])
 
-      setTariffs(tariffResp.items || [])
+      const catalog = tariffResp.items || []
+      if (easyMode) {
+        const [flags, pending] = await Promise.all([apiFetch<EasyConnectors>('/connectors'), pendingOrders()])
+        setOpenOrders(pending)
+        setTariffs(easyCatalog(catalog, flags))
+      } else setTariffs(catalog)
       setCategories(catResp.items || [])
     } catch (e: any) {
       setErr(e?.message || 'error')
@@ -679,12 +706,32 @@ export function ServicesOrder() {
   }, [selectedCat])
 
   async function createOrder(additionalFor?: number) {
-    if (!selected || creating || additionalFor !== duplicateNotice?.userServiceId) return
+    if (!selected || creating || (easyMode && created) || additionalFor !== duplicateNotice?.userServiceId) return
 
     setCreating(true)
     setErr(null)
 
     try {
+      if (easyMode) {
+        const [catalog, flags, pending] = await Promise.all([
+          apiFetch<{items: Tariff[]}>('/services/order'),
+          apiFetch<EasyConnectors>('/connectors'),
+          pendingOrders(),
+        ])
+        const fresh = easyCatalog(catalog.items, flags).find(t => t.serviceId === selected.serviceId)
+        if (!fresh || Number(fresh.price) !== selected.price || fresh.currency !== selected.currency ||
+            fresh.periodRaw !== selected.periodRaw || fresh.periodHuman !== selected.periodHuman || fresh.title !== selected.title) {
+          resetSelection()
+          await loadAll()
+          setErr(t('easy.order.changed'))
+          return
+        }
+        const existing = pending.find(x => x.serviceId === selected.serviceId)
+        if (existing) {
+          await resumeOrder(existing)
+          return
+        }
+      }
       if (assistantMode) {
         const [services, offers] = await Promise.all([
           apiFetch<{ items: Array<{ status: string }> }>('/services'),
@@ -713,7 +760,9 @@ export function ServicesOrder() {
 
       const seed = String(item?.userServiceId || '')
 
-      if (status === 'not_paid' || needTopup > 0) {
+      if (easyMode && status !== 'active' && !(status === 'not_paid' && needTopup > 0)) {
+        setWaitMsg(t('easy.order.wait'))
+      } else if (easyMode ? status === 'not_paid' : (status === 'not_paid' || needTopup > 0)) {
         await loadPaysystems()
         setWaitMsg(t('servicesOrder.status.choose_payment'))
         toast.info(getMood('service_order_created') ?? t('servicesOrder.toast.created'), { description: moodChecking(seed) })
@@ -860,8 +909,15 @@ export function ServicesOrder() {
       const r = await apiFetch<{ ok: true; items: ApiServiceItem[] }>('/services')
       const item = (r.items || []).find((x) => x.userServiceId === created.userServiceId)
 
-      if (item && (item.status === 'active' || item.status === 'pending')) {
-        setCreated((cur) => (cur ? { ...cur, status: item.status, statusRaw: item.statusRaw || cur.statusRaw } : cur))
+      if (easyMode && item && item.serviceId !== created.serviceId) return
+      if (easyMode && item?.status === 'pending') {
+        setOverlayOpen(false)
+        setCreated(cur => cur?.userServiceId === item.userServiceId && cur.status !== 'active' ? item : cur)
+        return
+      }
+      if (item && (item.status === 'active' || (!easyMode && item.status === 'pending'))) {
+        if (easyMode) setOverlayOpen(false)
+        setCreated((cur) => (cur?.userServiceId === item.userServiceId ? { ...cur, status: item.status, statusRaw: item.statusRaw || cur.statusRaw } : cur))
         setWaitMsg(t('servicesOrder.status.activated'))
         if (!silent) toast.success(getMood('service_activated') ?? t('servicesOrder.toast.paid'), { description: moodSuccess(seed, toPay) })
         if (assistantMode) {
@@ -882,17 +938,20 @@ export function ServicesOrder() {
   }
 
   useEffect(() => {
-    if (!assistantMode || !created?.userServiceId || !shouldShowPay) return
+    if (!created?.userServiceId) return
+    if (easyMode ? created.status === 'active' : !assistantMode || !shouldShowPay) return
     const check = () => { if (document.visibilityState === 'visible') void pollOnce(true) }
     const timer = window.setInterval(check, 4000)
+    const stop = easyMode ? window.setTimeout(() => window.clearInterval(timer), 120_000) : undefined
     window.addEventListener('focus', check)
     document.addEventListener('visibilitychange', check)
     return () => {
       window.clearInterval(timer)
+      window.clearTimeout(stop)
       window.removeEventListener('focus', check)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [assistantMode, created?.userServiceId, shouldShowPay]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [assistantMode, easyMode, created?.userServiceId, created?.status, shouldShowPay]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleCopyLink() {
     if (!lastPayUrl) return
@@ -938,6 +997,7 @@ export function ServicesOrder() {
       navigate('/assistant')
       return
     }
+    if (easyMode && created) void loadAll()
     setSelected(null)
     setSelectedCat(null)
     setCreated(null)
@@ -1069,9 +1129,9 @@ export function ServicesOrder() {
                   <button className="btn" onClick={() => void pollOnce()} type="button">
                     🔄 {t('servicesOrder.pay.poll')}
                   </button>
-                  <button className="btn" onClick={continueAfterOrder} type="button">
+                  {!easyMode && <button className="btn" onClick={continueAfterOrder} type="button">
                     → {assistantMode ? t('assistant.continue') : t('services.page.title')}
-                  </button>
+                  </button>}
                 </div>
               </div>
             </div>
@@ -1152,7 +1212,7 @@ export function ServicesOrder() {
             )}
           </div>
 
-          {waitMsg && <div className="home-alert home-alert--ok" style={{ marginTop: 12 }}>{waitMsg}</div>}
+          {waitMsg && (!easyMode || shouldShowPay) && <div className="home-alert home-alert--ok" style={{ marginTop: 12 }}>{waitMsg}</div>}
 
           {topError && (
             <div className="pre" style={{ marginTop: 12, borderColor: 'rgba(255,77,109,0.28)' }}>
@@ -1227,7 +1287,11 @@ export function ServicesOrder() {
                       key={tariff.serviceId}
                       type="button"
                       className={`kv__item so__tariffBtn${isHighlighted ? ' so__tariffCard--focus' : ''}`}
-                      onClick={() => setSelected(tariff)}
+                      onClick={() => {
+                        setSelected(tariff)
+                        const pending = openOrders.find(x => x.serviceId === tariff.serviceId)
+                        if (easyMode && pending) void resumeOrder(pending)
+                      }}
                       style={{
                         width: '100%',
                         textAlign: 'left',
@@ -1255,7 +1319,8 @@ export function ServicesOrder() {
 
                       <div className="actions actions--1" style={{ marginTop: 12 }}>
                         <span className="btn" style={getCategoryButtonStyle(selectedCat)}>
-                          {t('servicesOrder.step.tariff.order')}
+                          {easyMode && openOrders.some(x => x.serviceId === tariff.serviceId)
+                            ? t('easy.order.resume') : t('servicesOrder.step.tariff.order')}
                         </span>
                       </div>
                     </button>
@@ -1315,7 +1380,7 @@ export function ServicesOrder() {
                 </div>
               ) : (
                 <div className="home-alert home-alert--ok" style={{ marginTop: 12 }}>
-                  ✅ {t('servicesOrder.created')} USI: <b>{created.userServiceId}</b>
+                  {easyMode ? '#' : '✅ ' + t('servicesOrder.created') + ' USI: '}<b>{created.userServiceId}</b>
                 </div>
               )}
             </div>
@@ -1422,9 +1487,9 @@ export function ServicesOrder() {
                     <button className="btn" onClick={() => void pollOnce()} type="button">
                       🔄 {t('servicesOrder.pay.poll')}
                     </button>
-                    <button className="btn" onClick={continueAfterOrder} type="button">
+                    {!easyMode && <button className="btn" onClick={continueAfterOrder} type="button">
                       → {assistantMode ? t('assistant.continue') : t('services.page.title')}
-                    </button>
+                    </button>}
                   </div>
 
                   {lastPayUrl && (
@@ -1437,7 +1502,15 @@ export function ServicesOrder() {
             </div>
           )}
 
-          {created && !shouldShowPay && (
+          {easyMode && created && !shouldShowPay && (
+            <div className="card" role="status"><div className="card__body">
+              <strong>{created.status === 'active' ? t('easy.order.ready') : t('easy.order.wait')}</strong>
+              {created.status !== 'active' && <button className="btn" type="button" onClick={() => void pollOnce()}>
+                {t('servicesOrder.toast.checking')}
+              </button>}
+            </div></div>
+          )}
+          {!easyMode && created && !shouldShowPay && (
             <div className="actions actions--1" style={{ marginTop: 12 }}>
               <button
                 className="btn"

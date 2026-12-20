@@ -10,13 +10,21 @@ const assert=require('node:assert/strict');
   const page=await browser.newPage({viewport:{width:380,height:800},serviceWorkers:'block',locale:'ru-RU'});
   page.setDefaultTimeout(6500);
   const navigations=[];
-  let authenticated=false;
+  let authenticated=false, verified=false, sent=0, registered=false;
   await page.route('**/*',route=>{
     const req=route.request(),u=new URL(req.url()),p=u.pathname;
     if(u.origin!==origin)return route.abort();
     if(req.isNavigationRequest())navigations.push(p);
     if(p==='/api/v1/easy/authorize')return route.fulfill({contentType:'text/html',body:'Consent'});
-    if(p==='/api/auth/password' && req.method()==='POST')authenticated=true;
+    if(p==='/api/auth/password' && req.method()==='POST'){
+      authenticated=true;
+      registered=req.postDataJSON().mode==='register';
+    }
+    if(p==='/api/user/email/send-code')sent++;
+    if(p==='/api/user/email/confirm'){
+      verified=req.postDataJSON().code==='123456';
+      if(!verified)return route.fulfill({status:400,json:{error:'invalid_code'}});
+    }
     if(p.startsWith('/api/'))return route.fulfill({json:p==='/api/me'?{ok:authenticated,user:{id:5},balance:0}:{ok:true}});
     if(p==='/login/easy')return route.fulfill({contentType:'text/html',body:readFileSync(join(__dirname,'../dist/index.html'))});
     if(/^\/assets\/[a-zA-Z0-9_.-]+$/.test(p))return route.fulfill({path:join(__dirname,'../dist',p)});
@@ -38,5 +46,29 @@ const assert=require('node:assert/strict');
   assert.equal(new URL(page.url()).searchParams.get('state'),'A'.repeat(43));
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('shpun.easy.login.v1')),null);
   console.log('Easy login smoke passed');
+  authenticated=false;
+  await page.evaluate(()=>sessionStorage.setItem('shpun.easy.login.v1',JSON.stringify({
+    started:Date.now(),state:'C'.repeat(43),challenge:'D'.repeat(43),pilot:true})));
+  await page.goto(origin+'/login/easy?screen=register');
+  await form.locator('input[autocomplete=username]').fill('fixture@gmail.com');
+  const passwords=form.locator('input[autocomplete=new-password]');
+  await passwords.first().fill('test-only');
+  await passwords.last().fill('test-only');
+  await passwords.last().press('Enter');
+  await page.getByRole('button',{name:/Отправить код|Send code/}).click();
+  assert.ok(registered);
+  const code=page.locator('input[autocomplete=one-time-code]');
+  await code.fill('999999');
+  await code.press('Enter');
+  await page.locator('.pre:visible').first().waitFor();
+  assert.equal(new URL(page.url()).pathname,'/login/easy');
+  assert.equal(sent,1);
+  await code.fill('123456');
+  await code.press('Enter');
+  await page.waitForURL(origin+'/api/v1/easy/authorize?**');
+  assert.ok(verified);
+  assert.equal(new URL(page.url()).searchParams.get('state'),'C'.repeat(43));
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('shpun.easy.login.v1')),null);
+  console.log('Easy signup, rejected code and verified return passed');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

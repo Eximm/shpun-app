@@ -1,5 +1,6 @@
 ﻿// FILE: web/src/pages/Login.tsx
 
+import { EmailVerifyModal } from "./Profile";
 import { resumeEasyLogin } from "../shared/easyLogin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -348,6 +349,8 @@ function LangSwitch({ lang, setLang, ariaLabel }: { lang: "ru" | "en"; setLang: 
 /* ─── Login ──────────────────────────────────────────────────────────────── */
 
 export function Login({ easy = false }: { easy?: boolean }) {
+  const [verifyAddress, setVerifyAddress] = useState("");
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const [invalidEasy, setInvalidEasy] = useState(() => easy && !resumeEasyLogin(false));
   function continueEasy() {
     if (!easy) return false;
@@ -371,7 +374,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
   const [telegramFinishing, setTelegramFinishing] = useState(false);
 
   // ── Modal & auth fields ───────────────────────────────────────────────────
-  const [authModal,     setAuthModal]     = useState<AuthModal>(easy && !invalidEasy ? "login" : "none");
+  const [authModal,     setAuthModal]     = useState<AuthModal>(easy && !invalidEasy ? (new URLSearchParams(location.search).get("screen") === "register" ? "register" : "login") : "none");
   const [login,         setLogin]         = useState("");
   const [clientName,    setClientName]    = useState("");
   const [password,      setPassword]      = useState("");
@@ -744,7 +747,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
   }
 
   // ── Telegram ──────────────────────────────────────────────────────────────
-  async function goAfterAuth(r?: AuthResponse, provider?: string): Promise<boolean> {
+  async function goAfterAuth(r?: AuthResponse, provider?: string, registeredEmail?: string): Promise<boolean> {
     if (!r || !(r as any).ok) {
       clearAuthPending();
       const raw = String((r as any)?.error ?? "") || "login_failed";
@@ -770,6 +773,13 @@ export function Login({ easy = false }: { easy?: boolean }) {
       clearAuthPending();
       toast.error(t("login.toast.error_title"), { description: t("login.auth.finish_failed") });
       return false;
+    }
+    if (easy && registeredEmail) {
+      clearAuthPending();
+      closeModal();
+      setVerifyAddress(registeredEmail);
+      setVerifyOpen(true);
+      return true;
     }
     if (continueEasy()) return true;
     nav(String(loc?.state?.from ?? "").trim() || "/", { replace: true });
@@ -868,7 +878,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
         },
       });
       setRegisterError(null);
-      await goAfterAuth(r, "password");
+      await goAfterAuth(r, "password", normalizeEmailInput(login));
     } catch (e: unknown) {
       clearAuthPending();
       // `register_failed` is a code-shaped fallback so classify() resolves it to
@@ -1602,6 +1612,18 @@ export function Login({ easy = false }: { easy?: boolean }) {
         </div>
       </div>
     );
+  }
+
+  if (verifyAddress && !invalidEasy) {
+    return <section className="section card"><div className="card__body">
+      <h1>Shpun Easy</h1>
+      <button type="button" className="btn btn--primary" onClick={() => setVerifyOpen(true)}>
+        {t("profile.email.verify.modal.title_idle")}
+      </button>
+      <EmailVerifyModal open={verifyOpen} email={verifyAddress} t={t}
+        onClose={() => setVerifyOpen(false)}
+        onVerified={() => { setVerifyOpen(false); continueEasy(); }} />
+    </div></section>;
   }
 
   if (invalidEasy) {

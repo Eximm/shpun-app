@@ -120,7 +120,7 @@ function routeRank(pathname: string) {
 function AppShell({ children }: { children: React.ReactNode }) {
   const loc   = useLocation();
   const { theme, garlandEnabled } = useAppearance();
-  if (loc.pathname === "/login/easy") {
+  if (loc.pathname === "/login/easy" || (loc.pathname === "/services/order" && new URLSearchParams(loc.search).get("source") === "easy")) {
     return <main className="app app--login"><div className="container safe">{children}</div></main>;
   }
   const assistantFlow = loc.pathname === "/assistant" || new URLSearchParams(loc.search).get("assistant") === "1";
