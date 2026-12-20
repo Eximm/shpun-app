@@ -645,6 +645,12 @@ export function ServicesOrder() {
     }
   }
 
+  function selectEasyPlan(plan: Tariff, pending: ApiServiceItem[]) {
+    setSelected(plan)
+    const existing = pending.find(item => item.serviceId === plan.serviceId)
+    if (existing) void resumeOrder(existing)
+  }
+
   async function loadAll() {
     setLoading(true)
     setErr(null)
@@ -659,7 +665,12 @@ export function ServicesOrder() {
       if (easyMode) {
         const [flags, pending] = await Promise.all([apiFetch<EasyConnectors>('/connectors'), pendingOrders()])
         setOpenOrders(pending)
-        setTariffs(easyCatalog(catalog, flags))
+        const available = easyCatalog(catalog, flags).filter(plan => {
+          const key = resolveCategoryKey(plan.category, catResp.items, plan.serviceId)
+          return catResp.items.some(cat => cat.category_key === key && !cat.hidden)
+        })
+        setTariffs(available)
+        if (available.length === 1) selectEasyPlan(available[0], pending)
       } else setTariffs(catalog)
       setCategories(catResp.items || [])
     } catch (e: any) {
@@ -1204,7 +1215,34 @@ export function ServicesOrder() {
           document.body,
         )}
 
-      <div className="card">
+      {easyMode ? (
+        <section className="section" style={{maxWidth:460, margin:'16px auto'}}>
+          {topError && <div role="alert" className="pre">{topError}</div>}
+          {!selected && !topError && tariffs.length === 0 && <p className="p">{t('servicesOrder.no_categories')}</p>}
+          {!selected && tariffs.map(plan =>
+            <button type="button" key={plan.serviceId} className="btn" style={{width:'100%',marginBottom:10}}
+              onClick={() => selectEasyPlan(plan, openOrders)}>
+              {plan.title} · {fmtMoney(plan.price, plan.currency)} / {plan.periodHuman}
+            </button>
+          )}
+          {selected && !created && <div className="card"><div className="card__body">
+            <div className="chip chip--accent">Shpun Easy</div>
+            <h1 className="h1" style={{margin:'12px 0 6px'}}>{selected.title}</h1>
+            <div style={{fontSize:22,fontWeight:700}}>{fmtMoney(selected.price,selected.currency)} / {selected.periodHuman}</div>
+            {selected.descr?.trim() && <details style={{marginTop:12}}><summary>{t('servicesOrder.plan_about')}</summary><p>{selected.descr}</p></details>}
+            {calcCards.filter(row => row.key !== 'base' && row.key !== 'period').map(row =>
+              <p key={row.key} className="p">{row.title} · {row.value}</p>)}
+            <button type="button" className="btn btn--primary" style={{width:'100%',minHeight:52,marginTop:18}}
+              disabled={creating || !!meError} onClick={() => void createOrder()}>
+              {creating ? t('connect.wait') : needTopup > 0
+                ? t('servicesOrder.step.checkout.order_pay') + ' ' + fmtMoney(toPay, currency)
+                : t('servicesOrder.step.tariff.order')}
+            </button>
+            {tariffs.length > 1 && <button className="btn" type="button" disabled={creating}
+              onClick={resetSelection}>{t('easy.order.other')}</button>}
+          </div></div>}
+        </section>
+      ) : <div className="card">
         <div className="card__body">
           <h1 className="h1">{t('servicesOrder.title')}</h1>
 
@@ -1230,9 +1268,9 @@ export function ServicesOrder() {
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
-      {!selectedCat && (
+      {!easyMode && !selectedCat && (
         <div className="section">
           <div className="card">
             <div className="card__body">
@@ -1297,11 +1335,7 @@ export function ServicesOrder() {
                       key={tariff.serviceId}
                       type="button"
                       className={`kv__item so__tariffBtn${isHighlighted ? ' so__tariffCard--focus' : ''}`}
-                      onClick={() => {
-                        setSelected(tariff)
-                        const pending = openOrders.find(x => x.serviceId === tariff.serviceId)
-                        if (easyMode && pending) void resumeOrder(pending)
-                      }}
+                      onClick={() => setSelected(tariff)}
                       style={{
                         width: '100%',
                         textAlign: 'left',
@@ -1329,8 +1363,7 @@ export function ServicesOrder() {
 
                       <div className="actions actions--1" style={{ marginTop: 12 }}>
                         <span className="btn" style={getCategoryButtonStyle(selectedCat)}>
-                          {easyMode && openOrders.some(x => x.serviceId === tariff.serviceId)
-                            ? t('easy.order.resume') : t('servicesOrder.step.tariff.order')}
+                          {t('servicesOrder.step.tariff.order')}
                         </span>
                       </div>
                     </button>
@@ -1344,7 +1377,7 @@ export function ServicesOrder() {
 
       {selected && (
         <div className="section">
-          <div className="card">
+          {!easyMode && <div className="card">
             <div className="card__body">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                 <div className="h1">{selected.title}</div>
@@ -1390,11 +1423,11 @@ export function ServicesOrder() {
                 </div>
               ) : (
                 <div className="home-alert home-alert--ok" style={{ marginTop: 12 }}>
-                  {easyMode ? '#' : '✅ ' + t('servicesOrder.created') + ' USI: '}<b>{created.userServiceId}</b>
+                  ✅ {t('servicesOrder.created')} USI: <b>{created.userServiceId}</b>
                 </div>
               )}
             </div>
-          </div>
+          </div>}
 
           {created && shouldShowPay && (
             <div className="section" ref={paymentSection}>
