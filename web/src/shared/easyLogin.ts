@@ -10,7 +10,7 @@ export function resumeEasyLogin(consume = true): boolean {
     const valid = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
     const elapsed = Date.now() - started;
     if (location.protocol !== "https:" || !Number.isSafeInteger(started) || elapsed < 0 ||
-        elapsed >= 300_000 || !valid(state) || !valid(challenge)) return false;
+        elapsed >= 30 * 60_000 || !valid(state) || !valid(challenge)) return false;
     if (!consume) return true;
     const params = new URLSearchParams({
       client_id: "shpun-easy", redirect_uri: location.origin + "/easy/callback",

@@ -1395,7 +1395,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
 
   // Password (login / register) modal
   const passwordModal = authModal === "login" || authModal === "register" ? (
-    createPortal(<div className="modal loginAuthModal" role="dialog" aria-modal="true">
+    createPortal(<div className={easy ? "modal loginAuthModal easy-auth" : "modal loginAuthModal"} role="dialog" aria-modal="true">
       <div className="card modal__card loginAuthModal__card">
         <div ref={authModalBodyRef} className="card__body">
           <div className="modal__head">
@@ -1403,7 +1403,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
               <div className="modal__title">
                 {authModal === "login"
                   ? t("login.password.form_title_login")
-                  : t("login.password.form_title_register")}
+                  : t(easy ? "easy.login.create" : "login.password.form_title_register")}
               </div>
             </div>
             <button type="button" className="btn modal__close" onClick={closeModal}
@@ -1585,7 +1585,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
                   <LoginIcon src={emailIconUrl} className="loginAuthMethodButton__icon loginAuthMethodButton__icon--email" />
                   <span>{loading
                     ? (authModal === "login" ? t("login.password.submit_loading") : t("login.password.register_loading"))
-                    : (authModal === "login" ? t(easy ? "easy.login.signin" : "login.password.submit") : t("login.password.register_submit"))}</span>
+                    : (authModal === "login" ? t(easy ? "easy.login.signin" : "login.password.submit") : t(easy ? "easy.login.create" : "login.password.register_submit"))}</span>
                 </button>
               </div>
               <div className="login__switchWrap">
@@ -1623,12 +1623,12 @@ export function Login({ easy = false }: { easy?: boolean }) {
   }
 
   if (verifyAddress && !invalidEasy) {
-    return <section className="section card"><div className="card__body">
+    return <section className="section card easy-verify"><div className="card__body">
       <h1>Shpun Easy</h1>
       <button type="button" className="btn btn--primary" onClick={() => setVerifyOpen(true)}>
         {t("profile.email.verify.modal.title_idle")}
       </button>
-      <EmailVerifyModal open={verifyOpen} email={verifyAddress} t={t}
+      <EmailVerifyModal autoSend open={verifyOpen} email={verifyAddress} t={t}
         onClose={() => setVerifyOpen(false)}
         onVerified={() => { setVerifyOpen(false); continueEasy(); }} />
     </div></section>;

@@ -50,7 +50,7 @@ const assert=require('node:assert/strict');
   console.log('Easy login smoke passed');
   authenticated=false;
   await page.evaluate(()=>sessionStorage.setItem('shpun.easy.login.v1',JSON.stringify({
-    started:Date.now(),state:'C'.repeat(43),challenge:'D'.repeat(43),pilot:true})));
+    started:Date.now()-20*60_000,state:'C'.repeat(43),challenge:'D'.repeat(43),pilot:true})));
   await page.goto(origin+'/login/easy?screen=register');
   await form.locator('input[autocomplete=username]').fill('fixture@gmail.com');
   const passwords=form.locator('input[autocomplete=new-password]');
@@ -62,7 +62,8 @@ const assert=require('node:assert/strict');
   assert.equal(registered,false);
   await passwords.last().fill('test-only');
   await passwords.last().press('Enter');
-  await page.getByRole('button',{name:/Отправить код|Send code/}).click();
+  await page.locator('input[autocomplete=one-time-code]').waitFor();
+  assert.equal(sent,1);
   assert.ok(registered);
   const code=page.locator('input[autocomplete=one-time-code]');
   await code.fill('999999');

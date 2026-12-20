@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
   const origin='https://example.invalid';
   const page=await browser.newPage({viewport:{width:380,height:800},serviceWorkers:'block',locale:'ru-RU'});
   page.setDefaultTimeout(5000);
-  let easy=true,flex=false,price=50,status='not_paid';
+  let user=5,hidden=false,easy=true,flex=false,price=50,status='not_paid';
   const orders=[],errors=[];
   let paired=false,extra=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -21,10 +21,10 @@ const assert=require('node:assert/strict');
       return route.fulfill({contentType:'text/html',body:'Fixture payment'});
     }
     const ok=data=>route.fulfill({json:{ok:true,...data}});
-    if(p==='/api/me')return ok({profile:{id:5,login:'fixture'},balance:{amount:0,currency:'RUB'}});
+    if(p==='/api/me')return ok({profile:{id:user,login:'fixture'},balance:{amount:0,currency:'RUB'}});
     if(p==='/api/connectors')return ok({easyEnabled:easy,flexEasy:flex});
     if(p==='/api/services/categories')return ok({items:['Easy','Flex'].map((title,i)=>({
-      category_key:title,title,connect_kind:'flex',service_ids:[i?51:59],billing_category_keys:[],hidden:false,button_label:'Выбрать'
+      category_key:title,title,connect_kind:'flex',service_ids:[i?51:59],billing_category_keys:[],hidden,button_label:'Выбрать'
     }))});
     if(p==='/api/services/order'){
       if(req.method()==='PUT'){
@@ -49,6 +49,20 @@ const assert=require('node:assert/strict');
     await btn(/Заказать и оплатить.*50/).waitFor();
     assert.equal(await btn(/Выбрать/).count(),0);
     assert.deepEqual(orders,[]);
+    user=6;
+    await btn(/Заказать и оплатить/).click();
+    await page.getByText(/Аккаунт изменился/).waitFor();
+    assert.deepEqual(orders,[]);
+    user=5;
+    await open();
+    await btn(/Заказать и оплатить/).waitFor();
+    hidden=true;
+    await btn(/Заказать и оплатить/).click();
+    await page.getByText(/Условия тарифа изменились/).waitFor();
+    assert.deepEqual(orders,[]);
+    hidden=false;
+    await open();
+    await btn(/Заказать и оплатить/).waitFor();
     price=60;
     await btn(/Заказать и оплатить/).click();
     await btn(/Заказать и оплатить.*60/).waitFor();
@@ -59,6 +73,13 @@ const assert=require('node:assert/strict');
     await open();
     await page.getByText(/FixtureBank/).first().waitFor();
     assert.deepEqual(orders,[59]);
+    user=6;
+    await page.getByText(/FixtureBank/).first().click();
+    await page.getByText(/Аккаунт изменился/).waitFor();
+    assert.deepEqual(payments,[]);
+    user=5;
+    await open();
+    await btn(/Проверить оплату/).waitFor();
     const paymentPage=page.context().waitForEvent('page',{timeout:5000});
     await page.getByText(/FixtureBank/).first().click();
     const bank=await paymentPage;
@@ -81,6 +102,17 @@ const assert=require('node:assert/strict');
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await page.getByText(/Подписка активна/).waitFor({timeout:8000});
     assert.equal(await page.getByText(/FixtureBank/).count(),0);
+    const back=page.getByRole('link',{name:'Открыть Easy'});
+    assert.equal(await back.getAttribute('href'),'intent://app.shpun.net/easy/cabinet#Intent;scheme=https;package=online.shpyn.easy;end');
+    assert.equal(await page.getByText(/Вернитесь в приложение/).count(),0);
+    await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState==='finished'));
+    assert.equal(await page.locator('.easy-done path').count(),1);
+    for(const width of [320,380]){
+      await page.setViewportSize({width,height:700});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await page.locator('.easy-done path').evaluate(el=>getComputedStyle(el).animationName),'none');
     await page.goto(origin+'/services/order?source=easy&usi=998');
     await page.getByText(/Заказ недоступен/).waitFor();
     assert.equal(await btn(/Заказать и оплатить/).count(),0);

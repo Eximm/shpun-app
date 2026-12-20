@@ -12,7 +12,7 @@ test("only resume a fresh Easy request once on the same HTTPS site", () => {
   globalThis.sessionStorage = { getItem: k => data.get(k), removeItem: k => data.delete(k) };
   const request = { state: "A".repeat(43), challenge: "B".repeat(43), started: Date.now() };
   assert.equal(resumeEasyLogin(), false);
-  for (const change of [{started: 1}, {started: Date.now()+60000}, {challenge: ""}, {state: "//other.invalid"}]) {
+  for (const change of [{started: Date.now()-30*60_000}, {started: 1}, {started: Date.now()+60000}, {challenge: ""}, {state: "//other.invalid"}]) {
     data.set(key, JSON.stringify({...request, ...change}));
     assert.equal(resumeEasyLogin(), false);
     assert.equal(data.size, 0);
