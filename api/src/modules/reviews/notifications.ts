@@ -20,6 +20,7 @@ export function reviewRewardEvent(params: {
     event_id: `u:${params.userId}:review-reward:${params.reviewId}`,
     ts: Math.floor(Date.now() / 1000),
     type: "review.rewarded",
+    pushRequested: true,
     level: "success",
     title: "Бонусы за отзыв начислены",
     message,

@@ -95,6 +95,7 @@ export function putEvent(
       message: e.message,
       target: "all",
       toast: e.toast,
+      pushRequested: e.push === true,
       meta: e.meta,
     };
 
@@ -126,6 +127,7 @@ export function putEvent(
     target: "user",
     user_id: uid,
     toast: e.toast,
+    pushRequested: e.push === true,
     meta: e.meta,
   };
 
