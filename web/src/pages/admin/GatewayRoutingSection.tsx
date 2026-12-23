@@ -1,6 +1,6 @@
 // web/src/pages/admin/GatewayRoutingSection.tsx
 //
-// Gateway routing editor. Four compact tabs over one selected gateway:
+// Gateway routing editor. Five compact tabs over one selected gateway:
 //   Routes  — SNI → backend rules per frontend (repoint, domains, add/remove,
 //             default backend);
 //   Servers — backends grouped by family with their servers (runtime
@@ -8,6 +8,7 @@
 //             remove backend);
 //   Nodes   — upstream hosts across all backends (change address everywhere,
 //             add a node to several backends, remove a node);
+//   Traffic — speed and volume per backend from our own collector;
 //   History — audit log.
 // Runtime actions apply instantly; structural edits are previewed as a diff
 // and then validated + gracefully reloaded on the gateway.
@@ -42,9 +43,10 @@ import { RoutesTab } from "./gateway/RoutesTab";
 import { ServersTab } from "./gateway/ServersTab";
 import { NodesTab } from "./gateway/NodesTab";
 import { HistoryTab } from "./gateway/HistoryTab";
+import { TrafficTab } from "./gateway/TrafficTab";
 
-type Tab = "routes" | "servers" | "nodes" | "history";
-const TABS: Tab[] = ["routes", "servers", "nodes", "history"];
+type Tab = "routes" | "servers" | "nodes" | "traffic" | "history";
+const TABS: Tab[] = ["routes", "servers", "nodes", "traffic", "history"];
 
 type ErrorState = { key: string; detail?: string } | null;
 
@@ -269,7 +271,8 @@ export function GatewayRoutingSection() {
 
       {loading && <p className="admin-section__hint">{t("admin.gateways.loading")}</p>}
 
-      {hasData && !loading && (
+      {/* Traffic is stored on our side, so the tabs stay usable without a live gateway. */}
+      {activeId != null && !loading && (
         <>
           <div className="gw-tabs" role="tablist">
             {TABS.map((k) => (
@@ -281,9 +284,10 @@ export function GatewayRoutingSection() {
           </div>
           <p className="admin-section__hint gw-tabhint">{t(`admin.gateways.tabhint.${tab}`)}</p>
 
-          {tab === "routes" && <RoutesTab ctx={ctx} />}
-          {tab === "servers" && <ServersTab ctx={ctx} onState={onState} onWeight={onWeight} />}
-          {tab === "nodes" && <NodesTab ctx={ctx} />}
+          {hasData && tab === "routes" && <RoutesTab ctx={ctx} />}
+          {hasData && tab === "servers" && <ServersTab ctx={ctx} onState={onState} onWeight={onWeight} />}
+          {hasData && tab === "nodes" && <NodesTab ctx={ctx} />}
+          {tab === "traffic" && <TrafficTab key={activeId} gatewayId={activeId} />}
           {tab === "history" && <HistoryTab changes={changes} />}
         </>
       )}

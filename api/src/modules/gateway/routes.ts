@@ -56,7 +56,7 @@ const GATEWAY_FAILED = 424;
 
 type AdminSession = { shmSessionId: string; userId: number | null };
 
-async function requireAdmin(req: any, reply: any): Promise<AdminSession | null> {
+export async function requireAdmin(req: any, reply: any): Promise<AdminSession | null> {
   const s = getSessionFromRequest(req) as any;
   if (!s?.shmSessionId) {
     reply.code(401).send({ ok: false, error: "unauthorized" });
@@ -70,12 +70,12 @@ async function requireAdmin(req: any, reply: any): Promise<AdminSession | null> 
   return { shmSessionId: s.shmSessionId, userId: Number.isFinite(uid) && uid > 0 ? uid : null };
 }
 
-function isRoutingGateway(row: { kind: string; haproxy_routing?: number | null }): boolean {
+export function isRoutingGateway(row: { kind: string; haproxy_routing?: number | null }): boolean {
   return row.kind === "gateway" && Number(row.haproxy_routing) === 1;
 }
 
 /** Loads the gateway row (admin gateway only) or sends the error response. */
-function loadGateway(req: any, reply: any): { id: number; title: string; host: string } | null {
+export function loadGateway(req: any, reply: any): { id: number; title: string; host: string } | null {
   const id = Number((req.params as any)?.id);
   if (!Number.isFinite(id) || id <= 0) {
     reply.code(400).send({ ok: false, error: "invalid_id" });

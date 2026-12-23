@@ -33,6 +33,11 @@ export type GatewayBackend = {
   name: string;
   status: GatewayServerStatus;
   statusRaw: string;
+  /** Cumulative counters from the BACKEND row, reset on every HAProxy reload. */
+  bytesIn: number | null;
+  bytesOut: number | null;
+  sessionsCur: number | null;
+  sessionsTotal: number | null;
   servers: GatewayServer[];
 };
 
@@ -74,7 +79,7 @@ function toIntOrNull(v: string | undefined): number | null {
 
 /**
  * Parse `show stat` CSV. Rows with svname FRONTEND are ignored; a BACKEND row
- * provides the backend's aggregate status; all other rows are real servers.
+ * provides the backend's aggregate status and traffic counters; all other rows are real servers.
  */
 export function parseShowStat(csv: string): GatewayTopology {
   const lines = String(csv ?? "")
@@ -100,7 +105,16 @@ export function parseShowStat(csv: string): GatewayTopology {
   const ensureBackend = (name: string): GatewayBackend => {
     let b = backendMap.get(name);
     if (!b) {
-      b = { name, status: "unknown", statusRaw: "", servers: [] };
+      b = {
+        name,
+        status: "unknown",
+        statusRaw: "",
+        bytesIn: null,
+        bytesOut: null,
+        sessionsCur: null,
+        sessionsTotal: null,
+        servers: [],
+      };
       backendMap.set(name, b);
     }
     return b;
@@ -118,6 +132,10 @@ export function parseShowStat(csv: string): GatewayTopology {
       const raw = (col(cells, "status") ?? "").trim();
       b.status = normalizeStatus(raw);
       b.statusRaw = raw;
+      b.bytesIn = toIntOrNull(col(cells, "bin")); // from clients (upload)
+      b.bytesOut = toIntOrNull(col(cells, "bout")); // to clients (download)
+      b.sessionsCur = toIntOrNull(col(cells, "scur"));
+      b.sessionsTotal = toIntOrNull(col(cells, "stot"));
       continue;
     }
 

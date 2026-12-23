@@ -139,6 +139,48 @@ export function applyEdit(id: number, preview: EditPreview) {
   });
 }
 
+export type TrafficRange = "24h" | "7d";
+export type TrafficSettings = { intervalSec: number; cpLimit: number; mbPerCp: number };
+/** Speeds are bytes per second; `in` = from clients, `out` = to clients. */
+export type TrafficBackend = {
+  backend: string;
+  inBps: number | null;
+  outBps: number | null;
+  sessionsCur: number | null;
+  hourIn: number;
+  hourOut: number;
+  dayIn: number;
+  dayOut: number;
+  peakInBps: number;
+  peakOutBps: number;
+  sessionsDay: number;
+};
+export type TrafficResp = {
+  ok: true;
+  status: "no_data" | "warming" | "ok" | "stale";
+  now: number;
+  lastOkAt: number | null;
+  lastError: "bridge_not_configured" | "timeout" | "bad_response" | "gateway_unreachable" | null;
+  collectedSince: number | null;
+  settings: TrafficSettings;
+  backends: TrafficBackend[];
+};
+export type TrafficHistoryResp = {
+  ok: true;
+  bucketSec: number;
+  points: { ts: number; inBps: number | null; outBps: number | null; bytesIn: number; bytesOut: number }[];
+};
+
+export function fetchTraffic(id: number) {
+  return apiFetch<TrafficResp>(`${base(id)}/traffic`);
+}
+export function fetchTrafficHistory(id: number, backend: string, range: TrafficRange) {
+  return apiFetch<TrafficHistoryResp>(`${base(id)}/traffic/history?backend=${encodeURIComponent(backend)}&range=${range}`);
+}
+export function saveTrafficSettings(settings: TrafficSettings) {
+  return apiFetch<{ ok: true; settings: TrafficSettings }>("/admin/gateways/traffic/settings", { method: "PUT", body: settings });
+}
+
 /** Known API error codes that have a dedicated message. */
 const KNOWN_ERRORS = new Set([
   "gateway_unreachable", "config_changed", "apply_failed", "apply_rejected", "apply_timeout",
