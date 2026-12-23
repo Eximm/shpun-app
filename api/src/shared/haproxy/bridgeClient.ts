@@ -30,6 +30,8 @@ export type GatewayBridgePayload = {
   state?: string;
   weight?: number;
   config?: string;
+  /** sha256 of the config the new one was derived from (apply-config). */
+  baseHash?: string;
 };
 
 export type GatewayBridgeResponse = {
@@ -198,8 +200,12 @@ export function gatewayGetConfig(host: string): Promise<string> {
 /**
  * Validate + apply a new haproxy.cfg: the server-side helper backs up the
  * current config, runs `haproxy -c`, installs and gracefully reloads only on
- * success, and rolls back if the reload fails. Returns the helper's reply.
+ * success, and rolls back if the reload fails. The whole file is replaced, so
+ * `baseHash` (sha256 of the config `config` was derived from) is always sent:
+ * a helper that supports it re-checks the file right before writing and
+ * replies "ERROR: config_changed" if it was edited meanwhile, e.g. by hand.
+ * Returns the helper's reply.
  */
-export function gatewayApplyConfig(host: string, config: string): Promise<string> {
-  return call(host, { action: "apply-config", config });
+export function gatewayApplyConfig(host: string, config: string, baseHash: string): Promise<string> {
+  return call(host, { action: "apply-config", config, baseHash });
 }

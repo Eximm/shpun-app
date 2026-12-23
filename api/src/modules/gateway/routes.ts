@@ -211,13 +211,18 @@ async function runConfigEdit(
 
     let raw: string;
     try {
-      raw = await gatewayApplyConfig(gw.host, edited.config);
+      raw = await gatewayApplyConfig(gw.host, edited.config, hash);
     } catch (err) {
       opts.log.warn({ err: String(err), gateway: gw.host }, "gateway_apply_config_failed");
       // On a timeout the helper may still have applied (or rolled back) on the
       // gateway: the outcome is unknown, so the client must re-read the config.
       const timedOut = /haproxy_bridge_ssh_timeout/.test(String(err));
       return { status: GATEWAY_FAILED, body: { ok: false, error: timedOut ? "apply_timeout" : "apply_failed" } };
+    }
+    // haproxy.cfg was edited on the gateway between our read and the write (the
+    // in-process lock cannot see that): the helper wrote nothing.
+    if (/^ERROR: config_changed/.test(raw)) {
+      return { status: 409, body: { ok: false, error: "config_changed" } };
     }
     if (!/APPLIED/.test(raw)) {
       return { status: GATEWAY_FAILED, body: { ok: false, error: "apply_rejected", message: raw.slice(0, 2000) } };

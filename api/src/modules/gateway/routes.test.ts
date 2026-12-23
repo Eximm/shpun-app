@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -367,4 +368,72 @@ test("config edits on one gateway are serialized", async () => {
   assert.equal(b.statusCode, 200);
   const order = calls.filter((c) => c.action === "get-config" || c.action === "apply-config").slice(-4).map((c) => c.action);
   assert.deepEqual(order, ["get-config", "apply-config", "get-config", "apply-config"]);
+});
+
+const SITE_LINES = [
+  "backend edge_public_site",
+  "    mode http",
+  '    http-request return status 200 content-type image/webp hdr Cache-Control "public, max-age=3600" file /etc/haproxy/edge-site/globe.webp if { path /globe.webp }',
+  "    http-request return status 200 content-type application/octet-stream file /etc/haproxy/edge-site/globe.0.bin if { path /globe.0.bin }",
+  "",
+].join("\n");
+
+/** Runs `fn` against a gateway that keeps its config and checks baseHash. */
+async function withStatefulGateway(
+  initial: string,
+  fn: (state: { config: string; applies: number; beforeApply?: () => void }) => Promise<void>,
+) {
+  const state: { config: string; applies: number; beforeApply?: () => void } = { config: initial, applies: 0 };
+  bridge.setGatewayBridgeTransport(async (_host, payload) => {
+    if (payload.action === "get-config") return { ok: true, raw: state.config };
+    if (payload.action !== "apply-config") return { ok: true, raw: "" };
+    state.beforeApply?.();
+    if (payload.baseHash !== createHash("sha256").update(state.config, "utf8").digest("hex")) {
+      return { ok: true, raw: "ERROR: config_changed\n" };
+    }
+    state.config = String(payload.config);
+    state.applies += 1;
+    return { ok: true, raw: "APPLIED 20261223T000000Z\n" };
+  });
+  try {
+    await fn(state);
+  } finally {
+    bridge.setGatewayBridgeTransport(transport);
+  }
+}
+
+const editDe = (baseHash: string) => post(`/api/admin/gateways/${gatewayId}/config/edit`, "sid-admin", {
+  op: { type: "server.update", backend: "reality_de", server: "de_real", addr: "7.7.7.7:8443" }, baseHash,
+});
+
+test("config edit keeps hand-written lines byte for byte", async () => {
+  await withStatefulGateway(CONFIG + SITE_LINES, async (state) => {
+    const { configHash } = (await getConfig()).json();
+    assert.equal((await editDe(configHash)).statusCode, 200);
+    assert.equal(state.config, (CONFIG + SITE_LINES).replace("de_real 2.2.2.2:8443", "de_real 7.7.7.7:8443"));
+  });
+});
+
+test("lines added by hand after the page was opened are not overwritten", async () => {
+  await withStatefulGateway(CONFIG, async (state) => {
+    const { configHash } = (await getConfig()).json();
+    state.config = CONFIG + SITE_LINES;
+    const r = await editDe(configHash);
+    assert.equal(r.statusCode, 409);
+    assert.equal(r.json().error, "config_changed");
+    assert.equal(state.applies, 0);
+    assert.equal(state.config, CONFIG + SITE_LINES);
+  });
+});
+
+test("lines added by hand between the API read and the write are not overwritten", async () => {
+  await withStatefulGateway(CONFIG, async (state) => {
+    const { configHash } = (await getConfig()).json();
+    state.beforeApply = () => { state.config = CONFIG + SITE_LINES; };
+    const r = await editDe(configHash);
+    assert.equal(r.statusCode, 409);
+    assert.equal(r.json().error, "config_changed");
+    assert.equal(state.applies, 0);
+    assert.equal(state.config, CONFIG + SITE_LINES);
+  });
 });
