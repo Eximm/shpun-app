@@ -9921,7 +9921,31 @@ button.reviews-star:not(:disabled) {
 .gw-diff__text { padding-right: 12px; }
 .gw-diff__gap { padding: 0 8px; color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.03); }
 
+.gw-row--traffic { grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.1fr); }
+.gw-traffic__head { min-height: 30px; font-size: 11.5px; color: var(--muted); }
+.gw-traffic__head:hover { background: none; }
+.gw-traffic__item { border-top: 1px solid rgba(255,255,255,0.05); }
+.gw-traffic__btn { width: 100%; font: inherit; font-size: 13px; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.gw-traffic__name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gw-traffic__names { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.gw-traffic__raw { font-size: 11px; }
+.gw-traffic__chevron { color: var(--muted); flex: 0 0 auto; }
+.gw-traffic__cell { display: flex; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.gw-traffic__label { display: none; font-size: 11px; color: var(--muted); }
+.gw-traffic__graphs { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 12px; container-type: inline-size; container-name: mon-history; }
+.gw-cp { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: 13px; }
+.gw-cp__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.gw-cp__bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.gw-cp__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.gw-cp__bar > .is-warn { background: var(--warn); }
+.gw-cp__bar > .is-bad { background: var(--danger); }
+.gw-cp__note { margin: 0; font-size: 12px; }
+
 @media (max-width: 720px) {
+  .gw-traffic__head { display: none; }
+  .gw-row--traffic { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-block: 10px; }
+  .gw-row--traffic > .gw-traffic__name { grid-column: 1 / -1; }
+  .gw-traffic__label { display: block; }
   .gw-row--route { grid-template-columns: minmax(0, 1fr) minmax(30px, auto); grid-template-areas: "dom more" "target target"; row-gap: 4px; }
   .gw-row--route > .gw-route__domains { grid-area: dom; }
   .gw-row--route > .gw-arrow { display: none; }

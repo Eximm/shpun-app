@@ -61,3 +61,23 @@ test("empty / missing input yields no backends", () => {
   assert.deepEqual(parseShowStat("").backends, []);
   assert.deepEqual(parseShowStat("   \n  ").backends, []);
 });
+
+
+test("BACKEND row provides traffic counters, server and FRONTEND rows do not", () => {
+  const csv = [
+    HEADER,
+    row({ pxname: "lte_relay_pl", svname: "FRONTEND", bin: "1", bout: "2", scur: "3", stot: "4", status: "OPEN" }),
+    row({ pxname: "lte_relay_pl", svname: "pl", bin: "10", bout: "20", scur: "1", stot: "2", status: "UP" }),
+    row({ pxname: "lte_relay_pl", svname: "BACKEND", bin: "123456789012", bout: "987654321098", scur: "17", stot: "4242", status: "UP" }),
+    row({ pxname: "no_totals", svname: "s1", bin: "5", bout: "6", status: "UP" }),
+  ].join("\n");
+  const [relay, noTotals] = parseShowStat(csv).backends;
+  assert.equal(relay.bytesIn, 123456789012);
+  assert.equal(relay.bytesOut, 987654321098);
+  assert.equal(relay.sessionsCur, 17);
+  assert.equal(relay.sessionsTotal, 4242);
+  assert.equal(relay.status, "up");
+  assert.equal(relay.servers.length, 1);
+  assert.equal(noTotals.bytesIn, null);
+  assert.equal(noTotals.bytesOut, null);
+});
