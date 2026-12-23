@@ -1,0 +1,39 @@
+#!/bin/sh
+# Root helper of the gateway bridge: reads / replaces haproxy.cfg.
+#
+# `apply` replaces the WHOLE file, so stdin must start with the sha256 of the
+# version the new text was made from:
+#   expect-sha256 <64 hex>
+#   <new haproxy.cfg>
+# If the file on disk is a different version by now (e.g. edited by hand),
+# nothing is written. The hash goes via stdin, not argv, because sudoers
+# allows exactly `haproxy-apply get` and `haproxy-apply apply`.
+set -eu
+CFG=/etc/haproxy/haproxy.cfg
+BAK=/etc/haproxy/backups
+LOCK=/run/lock/shpun-haproxy-apply.lock
+changed() { [ "$(sha256sum < "$CFG" | cut -d' ' -f1)" != "$want" ]; }
+case "${1:-}" in
+  get) cat "$CFG" ;;
+  apply)
+    key=; want=
+    IFS=' ' read -r key want || true
+    if [ "$key" != "expect-sha256" ] || ! printf '%s\n' "$want" | grep -Eqx '[0-9a-f]{64}'; then
+      echo "ERROR: base_hash_required"; exit 0; fi
+    exec 9>"$LOCK"
+    if ! flock -w 10 9; then echo "ERROR: busy"; exit 0; fi
+    if changed; then echo "ERROR: config_changed"; exit 0; fi
+    tmp=$(mktemp /tmp/haproxy.cfg.XXXXXX)
+    head -c 2097152 > "$tmp"
+    if ! haproxy -c -f "$tmp" >/tmp/haproxy-check.$$ 2>&1; then
+      echo "ERROR: validation failed"; sed -n '1,20p' /tmp/haproxy-check.$$; rm -f "$tmp" /tmp/haproxy-check.$$; exit 0; fi
+    rm -f /tmp/haproxy-check.$$
+    # Validation takes a moment: check again right before replacing the file.
+    if changed; then rm -f "$tmp"; echo "ERROR: config_changed"; exit 0; fi
+    ts=$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$BAK"; cp -a "$CFG" "$BAK/haproxy.cfg.$ts"
+    install -m 0600 -o root -g root "$tmp" "$CFG"; rm -f "$tmp"
+    # 9>&-: do not leak the lock into anything started by the reload.
+    if systemctl reload haproxy 9>&- && systemctl is-active --quiet haproxy 9>&-; then echo "APPLIED $ts"
+    else cp -a "$BAK/haproxy.cfg.$ts" "$CFG"; systemctl reload haproxy 9>&- || true; echo "ERROR: reload failed, rolled back to $ts"; fi ;;
+  *) echo "ERROR: forbidden"; exit 0 ;;
+esac
