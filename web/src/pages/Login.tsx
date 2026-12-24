@@ -877,6 +877,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
           login: normalizeEmailInput(login), password, mode: "register",
           client: clientName.trim() || normalizeEmailInput(login),
           ...referralPayload,
+          ...(easy ? { source: "easy" } : {}),
         },
       });
       setRegisterError(null);
