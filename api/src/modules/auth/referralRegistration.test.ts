@@ -683,6 +683,42 @@ test("cross-transport: campaign comment is the billing_comment (never alias)", a
   assert.equal(params.get("campaign_comment"), "Реклама Telegram");
 });
 
+/* ── Shpun Easy sign-up mark ────────────────────────────────────────────── */
+
+const easyMarks = () => shmTemplateCalls("campaign.claim")
+  .map((c) => new URLSearchParams(c.body))
+  .filter((p) => p.get("campaign_alias") === "easy");
+
+test("Easy registration is marked in the billing comment without a bonus", async () => {
+  const before = easyMarks().length;
+  const res = await register({ login: "easynew@gmail.com", password: "supersecret1", mode: "register", source: "easy" });
+  assert.equal(res.statusCode, 200);
+  const marks = easyMarks();
+  assert.equal(marks.length, before + 1);
+  assert.equal(marks.at(-1)!.get("campaign_comment"), "easy");
+  assert.equal(marks.at(-1)!.get("first_pay"), "0");
+  assert.equal(marks.at(-1)!.get("referral_secret"), "test-referral-secret");
+});
+
+test("Easy mark follows the partner claim, so the partner comment wins", async () => {
+  const start = shmStub.calls.length;
+  const res = await register({
+    login: "easyref@gmail.com", password: "supersecret1", mode: "register", source: "easy", referral_alias: "blogger_one",
+  });
+  assert.equal(res.statusCode, 200);
+  const actions = shmStub.calls.slice(start)
+    .map((c) => new URLSearchParams(c.body).get("action"))
+    .filter((a) => a === "referrals.claim" || a === "campaign.claim");
+  assert.deepEqual(actions, ["referrals.claim", "campaign.claim"]);
+});
+
+test("ordinary registration and Easy sign-in are not marked", async () => {
+  const before = easyMarks().length;
+  assert.equal((await register({ login: "webonly@gmail.com", password: "supersecret1", mode: "register" })).statusCode, 200);
+  assert.equal((await register({ login: "easynew@gmail.com", password: "supersecret1", mode: "login", source: "easy" })).statusCode, 200);
+  assert.equal(easyMarks().length, before);
+});
+
 test("internal telegram-claim requires a session id", async () => {
   const res = await telegramGet("/internal/referrals/telegram-claim?alias=blogger_one");
   assert.equal(res.statusCode, 400);

@@ -355,6 +355,23 @@ async function tryAttachReferral(
   }
 }
 
+// Marks clients who signed up through the Shpun Easy app for billing staff.
+// The billing template writes the comment only when it is empty, so a partner
+// or campaign comment, attached before this call, always stays.
+async function markEasyRegistration(shmSessionId: string, shmUserId: number): Promise<void> {
+  try {
+    await callShmTemplate(shmSessionId, "campaign.claim", {
+      campaign_alias: "easy",
+      campaign_comment: "easy",
+      first_pay: 0,
+      referral_secret: String(process.env.SHM_REFERRAL_SECRET ?? ""),
+    });
+  } catch (error) {
+    // The client is already registered; a missing mark must not break sign-up.
+    warnReferralClaim("campaign", "easy", shmUserId, error);
+  }
+}
+
 function resolvePartnerIdForInitialRegistration(
   partnerIdRaw: any,
   referralAliasRaw?: any
@@ -1331,6 +1348,7 @@ export async function authRoutes(app: FastifyInstance) {
         allowCampaign: true,
         shmUserId,
       });
+      if (body?.source === "easy") await markEasyRegistration(shmSessionId, shmUserId);
     }
 
     const localSid = reuseOrCreateSid(req);
