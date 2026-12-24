@@ -14,6 +14,7 @@ export type NotifEvent = {
   target?: NotifTarget;
   user_id?: number;
   toast?: boolean;
+  pushRequested?: boolean;
   meta?: unknown;
 };
 
@@ -105,6 +106,18 @@ try {
 } catch {
   // уже есть — игнорируем
 }
+
+// Record the original delivery decision independently of Web Push success.
+// Do not backfill old messages or duplicate text, user data or device tokens.
+linkDb.exec(`
+  CREATE TABLE IF NOT EXISTS notif_push_intent (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL UNIQUE
+  );
+  CREATE TRIGGER IF NOT EXISTS notif_push_cleanup AFTER DELETE ON notif_events
+    BEGIN DELETE FROM notif_push_intent WHERE event_id=OLD.event_id; END;
+`);
+const queuePush = linkDb.prepare("INSERT OR IGNORE INTO notif_push_intent(event_id) VALUES (?)");
 
 // ===== statements =====
 
@@ -241,17 +254,20 @@ export function putNotifEvent(
   if (target === "user" && !uid) return { ok: false, error: "missing_user_id" };
 
   try {
-    const res = stmtInsertOrIgnore.run({
-      event_id, ts, target,
-      user_id: target === "user" ? uid : null,
-      type: ev.type ?? null,
-      level: ev.level ?? null,
-      title: ev.title ?? null,
-      message: ev.message ?? null,
-      toast: asInt(ev.toast),
-      meta_json: ev.meta ? JSON.stringify(ev.meta) : null,
-    });
-    const changes = Number((res as any)?.changes ?? 0);
+    const changes = linkDb.transaction(() => {
+      const res = stmtInsertOrIgnore.run({
+        event_id, ts, target,
+        user_id: target === "user" ? uid : null,
+        type: ev.type ?? null,
+        level: ev.level ?? null,
+        title: ev.title ?? null,
+        message: ev.message ?? null,
+        toast: asInt(ev.toast),
+        meta_json: ev.meta ? JSON.stringify(ev.meta) : null,
+      });
+      if (res.changes && ev.pushRequested === true) queuePush.run(event_id);
+      return res.changes;
+    })();
     return { ok: true, dedup: changes === 0 };
   } catch {
     return { ok: false, error: "db_insert_failed" };

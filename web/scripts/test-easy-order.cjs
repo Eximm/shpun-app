@@ -69,6 +69,15 @@ const assert=require('node:assert/strict');
     assert.deepEqual(orders,[]);
     await btn(/Заказать и оплатить.*60/).click();
     await page.getByText(/FixtureBank/).first().waitFor();
+    const note=page.locator('.easy-payment-note');
+    await note.waitFor();
+    assert.match(await note.innerText(),/После оплаты вернитесь в Shpun\sEasy/);
+    for(const width of [320,380]){
+      await page.setViewportSize({width,height:700});
+      const n=await note.boundingBox(),plan=await page.locator('.easy-plan').last().boundingBox();
+      const methods=await page.getByText('Способы оплаты',{exact:true}).boundingBox();
+      assert.ok(plan.y+plan.height<=n.y+1 && n.y+n.height<=methods.y+1 && n.x>=0 && n.x+n.width<=width);
+    }
     assert.deepEqual(orders,[59]);
     await open();
     await page.getByText(/FixtureBank/).first().waitFor();
@@ -102,7 +111,8 @@ const assert=require('node:assert/strict');
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await page.getByText(/Подписка активна/).waitFor({timeout:8000});
     assert.equal(await page.getByText(/FixtureBank/).count(),0);
-    const back=page.getByRole('link',{name:'Открыть Easy'});
+    assert.equal(await note.count(),0);
+    const back=page.getByRole('link',{name:/Вернуться в Shpun\sEasy/});
     assert.equal(await back.getAttribute('href'),'intent://app.shpun.net/easy/cabinet#Intent;scheme=https;package=online.shpyn.easy;end');
     assert.equal(await page.getByText(/Вернитесь в приложение/).count(),0);
     await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState==='finished'));

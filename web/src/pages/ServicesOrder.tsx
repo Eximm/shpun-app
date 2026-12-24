@@ -12,6 +12,7 @@ import { getMood } from '../shared/payments-mood'
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
+import easyIcon from '../assets/easy-account.png'
 import { easyCatalog, type EasyConnectors } from '../shared/easyCatalog'
 
 type Tariff = {
@@ -1540,6 +1541,12 @@ export function ServicesOrder() {
 
           {created && shouldShowPay && (
             <div className="section" ref={paymentSection}>
+              {easyMode && paySystems.length > 0 && (
+                <aside className="easy-payment-note" role="note">
+                  <img src={easyIcon} width="44" height="44" alt="" />
+                  <strong>{t('easy.order.returnHint')}</strong>
+                </aside>
+              )}
               <div className="card">
                 <div className="card__body" style={{ padding: '12px 14px' }}>
                   <div
@@ -1655,11 +1662,24 @@ export function ServicesOrder() {
           )}
 
           {easyMode && created && !shouldShowPay && (
-            <div key={created.status} className="card easy-outcome" role="status"><div className="card__body">
-              <svg aria-hidden="true" className={created.status === 'active' ? "easy-done" : "easy-wait"} viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/>{created.status === 'active' && <path d="M19 33l9 9 17-20"/>}</svg>
+            <div key={created.status} className={created.status === "active" ? "card easy-outcome easy-success" : "card easy-outcome"} role="status"><div className="card__body">
+              {created.status === 'active' ? (
+                <div aria-hidden="true" className="easy-celebration">
+                  <svg className="easy-done" viewBox="0 0 64 64">
+                    <circle cx="32" cy="32" r="28" />
+                    <path d="M18 33l9 9 19-21" />
+                  </svg>
+                  {Array.from({length:12}, (_,i) => (
+                    <span key={i} style={{transform:'rotate('+i*30+'deg)'}}><i /></span>
+                  ))}
+                </div>
+              ) : <svg aria-hidden="true" className="easy-wait" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/></svg>}
               <strong>{created.status === 'active' ? t('easy.order.ready') : t('easy.order.wait')}</strong>
               {created.status === 'active' ?
-                <a className="btn btn--primary easy-return" href={easyCabinetLink}>{t('easy.order.back')}</a> :
+                <a className="btn btn--primary easy-return" href={easyCabinetLink}>
+                  {t('easy.order.returnToApp')}
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                </a> :
                 <p className="easy-hint">{t('easy.order.waitHint')}</p>}
               {created.status !== 'active' && <button className="btn" type="button" onClick={() => void pollOnce()}>
                 {t('easy.order.refresh')}

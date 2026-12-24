@@ -204,7 +204,8 @@ export async function pushRoutes(app: FastifyInstance) {
       push: (body as any)?.push ?? null,
     });
 
-    const r = putEvent(formatted);
+    const wantsPush = parseBool((body as any)?.push ?? (formatted as any)?.push);
+    const r = putEvent({ ...formatted, push: wantsPush });
     if (!r.ok) {
       console.warn("BILLING_PUSH_STORE_FAIL", {
         event_id: (body as any)?.event_id ?? null,
@@ -218,7 +219,6 @@ export async function pushRoutes(app: FastifyInstance) {
     const eventId = r.event?.event_id ?? formatted.event_id ?? null;
     const eventTs = r.event?.ts ?? formatted.ts ?? null;
     const uid = Number((r.event as any)?.user_id ?? 0);
-    const wantsPush = parseBool((body as any)?.push ?? (formatted as any)?.push);
     const broadcast = isBroadcastEvent(formatted);
     const active = uid > 0 ? isUserActive(uid) : null;
 
@@ -377,7 +377,9 @@ export async function pushRoutes(app: FastifyInstance) {
     const event_id  = `sys:broadcast:${originId}`;
     const ts        = published.ts;
 
+    const wantsPush = parseBool(body?.push);
     const r = putNotifEvent({
+      pushRequested: wantsPush,
       event_id,
       ts,
       type:    "broadcast.news",
@@ -390,7 +392,6 @@ export async function pushRoutes(app: FastifyInstance) {
 
     if (!r.ok) return reply.code(500).send({ ok: false, error: r.error });
 
-    const wantsPush = parseBool(body?.push);
     let pushResult: Awaited<ReturnType<typeof sendBroadcastPush>> | null = null;
 
     if (wantsPush) {

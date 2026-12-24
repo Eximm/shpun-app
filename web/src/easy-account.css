@@ -63,3 +63,54 @@
 @keyframes easy-draw {from{stroke-dashoffset:177}to{stroke-dashoffset:0}}
 @keyframes easy-check {from{stroke-dashoffset:42}to{stroke-dashoffset:0}}
 @keyframes easy-spin {to{transform:rotate(1turn)}}
+
+.easy-flow .easy-payment-note {
+  display:flex; align-items:center; gap:12px; padding:14px 16px;
+  background:linear-gradient(115deg,#462991 0%,#343597 47%,#085c86 100%);
+  border:1px solid #81cafa; border-radius:20px;
+  box-shadow:0 5px 22px #485cf32b,inset 0 1px #ffffff29;
+  color:#fff; font-size:17px; line-height:1.32; text-wrap:balance;
+}
+.easy-flow .easy-payment-note img { flex:none; filter:drop-shadow(0 3px 6px #16085a80) }
+@media (prefers-reduced-motion:no-preference) {
+  .easy-flow .easy-payment-note { animation:easy-rise .3s ease-out both }
+  .easy-flow .easy-payment-note img { animation:easy-arrive .5s ease-out both }
+}
+
+.easy-flow .section .card.easy-success {
+  overflow:hidden; border-color:#41878c;
+  background:radial-gradient(ellipse at 50% 22%,#164856,transparent 68%),linear-gradient(130deg,#192540,#101c30);
+}
+.easy-success .easy-celebration {
+  position:relative; display:grid; place-items:center; width:132px; height:116px;
+}
+.easy-success .easy-done {
+  width:88px; fill:#44f7be; stroke:#7fffd8;stroke-width:1.5;
+  filter:drop-shadow(0 0 17px #37e6bc66);
+}
+.easy-success .easy-done path { stroke:#053e3a; stroke-width:5; stroke-dasharray:42 }
+.easy-celebration::before {
+  content:""; position:absolute; width:98px; height:98px; border:1px solid #58efc55e; border-radius:50%;
+}
+.easy-celebration span {position:absolute;width:0;height:0}
+.easy-celebration i {
+  position:absolute; display:block; width:4px; height:10px; top:-66px; left:-2px;
+  background:#81ffdf; border-radius:5px;
+}
+.easy-celebration span:nth-child(odd) i {background:#91baff; height:5px; top:-74px}
+.easy-celebration span:nth-child(3n) i {background:#ffd688}
+.easy-success strong {font-size:clamp(21px,6vw,26px); color:#ecfffa}
+.easy-flow .section .easy-success .btn.easy-return {
+  min-height:54px; gap:9px; background:linear-gradient(115deg,#8df4cf,#5bdcfb);
+  box-shadow:0 6px 24px #21d9be26; color:#072939; font-weight:800;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .easy-success .easy-done {animation:easy-stamp .5s cubic-bezier(.2,.95,.4,1.4) both}
+  .easy-celebration::before {animation:easy-ring .75s .14s ease-out both}
+  .easy-celebration i {animation:easy-spark .65s .25s cubic-bezier(.1,.7,.2,1) both}
+  .easy-celebration span:nth-child(odd) i {animation-delay:.34s}
+  .easy-success strong {animation:easy-rise .28s .18s both}
+}
+@keyframes easy-stamp {from{opacity:0;transform:scale(.42) rotate(-14deg)}to{opacity:1;transform:none}}
+@keyframes easy-ring {from{transform:scale(.65);opacity:0}50%{transform:scale(1.28);opacity:1}to{transform:none;opacity:.8}}
+@keyframes easy-spark {from{opacity:0;transform:translateY(27px) scale(.4)}55%{opacity:1;transform:translateY(-7px)}to{opacity:.78;transform:none}}
