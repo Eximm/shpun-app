@@ -173,6 +173,7 @@ function emitOwnerInApp(ticket: Ticket, base: {
     level: "info",
     title: base.title,
     message: base.message,
+    pushRequested: base.type === "support.reply" || base.type === "partnership.reply",
     target: "user",
     user_id: uid,
     toast: true,

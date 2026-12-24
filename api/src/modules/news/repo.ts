@@ -69,6 +69,16 @@ for (const ddl of [
 linkDb.exec(`CREATE INDEX IF NOT EXISTS idx_notif_events_news_due
   ON notif_events(news_status, scheduled_at)`);
 
+// Queue only the initial push claim, including scheduled publications.
+linkDb.exec(`
+  CREATE TRIGGER IF NOT EXISTS news_push_created AFTER INSERT ON notif_events
+    WHEN NEW.type='broadcast.news' AND NEW.pushed_at IS NOT NULL
+    BEGIN INSERT OR IGNORE INTO notif_push_intent(event_id) VALUES(NEW.event_id); END;
+  CREATE TRIGGER IF NOT EXISTS news_push_claimed AFTER UPDATE OF pushed_at ON notif_events
+    WHEN NEW.type='broadcast.news' AND OLD.pushed_at IS NULL AND NEW.pushed_at IS NOT NULL
+    BEGIN INSERT OR IGNORE INTO notif_push_intent(event_id) VALUES(NEW.event_id); END;
+`);
+
 const STATUS_SQL = `CASE
   WHEN news_status IN ('draft', 'scheduled') THEN news_status
   WHEN hidden = 1 THEN 'hidden'
