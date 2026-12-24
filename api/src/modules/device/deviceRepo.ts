@@ -34,6 +34,9 @@ export type TrialPrefixStatsRow = {
 
 let inited = false;
 
+// Same grouping as getIpPrefix(). A plain LIKE '1.2.3%' would also match 1.2.30.x.
+linkDb.function("ip_prefix", { deterministic: true }, (ip: unknown) => getIpPrefix(String(ip ?? "")));
+
 export function ensureDeviceTables() {
   if (inited) return;
 
@@ -667,16 +670,16 @@ export function countRecentTrialUsageByIpPrefix(input: {
       WHERE u.trial_group = ?
         AND u.used_at >= ?
         AND (
-          d.last_ip LIKE ?
-          OR d.first_ip LIKE ?
+          ip_prefix(d.last_ip) = ?
+          OR ip_prefix(d.first_ip) = ?
         )
         AND (? IS NULL OR u.device_token != ?)
     `)
     .get(
       input.trialGroup,
       input.sinceTs,
-      `${input.ipPrefix}%`,
-      `${input.ipPrefix}%`,
+      input.ipPrefix,
+      input.ipPrefix,
       input.excludeDeviceToken ?? null,
       input.excludeDeviceToken ?? null,
     ) as { cnt?: number } | undefined;
@@ -702,10 +705,10 @@ export function countRecentTrialAttemptsByIpPrefix(input: {
         FROM trial_protection_events
         WHERE event_type = 'trial_group_check'
           AND created_at >= ?
-          AND ip LIKE ?
+          AND ip_prefix(ip) = ?
           AND json_extract(meta_json, '$.trialGroup') = ?
       `)
-      .get(input.sinceTs, `${input.ipPrefix}%`, trialGroup) as
+      .get(input.sinceTs, input.ipPrefix, trialGroup) as
       | { cnt?: number }
       | undefined;
 
@@ -718,9 +721,9 @@ export function countRecentTrialAttemptsByIpPrefix(input: {
       FROM trial_protection_events
       WHERE event_type = 'trial_group_check'
         AND created_at >= ?
-        AND ip LIKE ?
+        AND ip_prefix(ip) = ?
     `)
-    .get(input.sinceTs, `${input.ipPrefix}%`) as { cnt?: number } | undefined;
+    .get(input.sinceTs, input.ipPrefix) as { cnt?: number } | undefined;
 
   return Number(row?.cnt ?? 0);
 }
@@ -739,11 +742,11 @@ export function countRecentDistinctDevicesByIpPrefix(input: {
       FROM trial_devices
       WHERE last_seen_at >= ?
         AND (
-          last_ip LIKE ?
-          OR first_ip LIKE ?
+          ip_prefix(last_ip) = ?
+          OR ip_prefix(first_ip) = ?
         )
     `)
-    .get(input.sinceTs, `${input.ipPrefix}%`, `${input.ipPrefix}%`) as
+    .get(input.sinceTs, input.ipPrefix, input.ipPrefix) as
     | { cnt?: number }
     | undefined;
 
@@ -769,13 +772,13 @@ export function countRecentTrialAttemptsByIpPrefixAndUserAgent(input: {
         FROM trial_protection_events
         WHERE event_type = 'trial_group_check'
           AND created_at >= ?
-          AND ip LIKE ?
+          AND ip_prefix(ip) = ?
           AND user_agent = ?
           AND json_extract(meta_json, '$.trialGroup') = ?
       `)
       .get(
         input.sinceTs,
-        `${input.ipPrefix}%`,
+        input.ipPrefix,
         input.userAgent,
         trialGroup,
       ) as { cnt?: number } | undefined;
@@ -789,12 +792,12 @@ export function countRecentTrialAttemptsByIpPrefixAndUserAgent(input: {
       FROM trial_protection_events
       WHERE event_type = 'trial_group_check'
         AND created_at >= ?
-        AND ip LIKE ?
+        AND ip_prefix(ip) = ?
         AND user_agent = ?
     `)
     .get(
       input.sinceTs,
-      `${input.ipPrefix}%`,
+      input.ipPrefix,
       input.userAgent,
     ) as { cnt?: number } | undefined;
 
@@ -823,15 +826,15 @@ export function countDistinctUsersByIpPrefix(input: {
           AND u.user_id IS NOT NULL
           AND u.trial_group = ?
           AND (
-            d.last_ip LIKE ?
-            OR d.first_ip LIKE ?
+            ip_prefix(d.last_ip) = ?
+            OR ip_prefix(d.first_ip) = ?
           )
       `)
       .get(
         input.sinceTs,
         trialGroup,
-        `${input.ipPrefix}%`,
-        `${input.ipPrefix}%`,
+        input.ipPrefix,
+        input.ipPrefix,
       ) as { cnt?: number } | undefined;
 
     return Number(row?.cnt ?? 0);
@@ -846,14 +849,14 @@ export function countDistinctUsersByIpPrefix(input: {
       WHERE u.used_at >= ?
         AND u.user_id IS NOT NULL
         AND (
-          d.last_ip LIKE ?
-          OR d.first_ip LIKE ?
+          ip_prefix(d.last_ip) = ?
+          OR ip_prefix(d.first_ip) = ?
         )
     `)
     .get(
       input.sinceTs,
-      `${input.ipPrefix}%`,
-      `${input.ipPrefix}%`,
+      input.ipPrefix,
+      input.ipPrefix,
     ) as { cnt?: number } | undefined;
 
   return Number(row?.cnt ?? 0);
@@ -870,13 +873,13 @@ export function listDeviceTokensByIpPrefix(ipPrefix: string): string[] {
       SELECT DISTINCT device_token
       FROM trial_devices
       WHERE (
-        last_ip LIKE ?
-        OR first_ip LIKE ?
+        ip_prefix(last_ip) = ?
+        OR ip_prefix(first_ip) = ?
       )
         AND device_token IS NOT NULL
         AND device_token != ''
     `)
-    .all(`${prefix}%`, `${prefix}%`) as Array<{ device_token?: string }>;
+    .all(prefix, prefix) as Array<{ device_token?: string }>;
 
   return rows
     .map((row) => String(row?.device_token ?? "").trim())
@@ -950,10 +953,10 @@ export function deleteTrialProtectionEventsByIpPrefix(input: {
     const result = linkDb
       .prepare(`
         DELETE FROM trial_protection_events
-        WHERE ip LIKE ?
+        WHERE ip_prefix(ip) = ?
           AND created_at >= ?
       `)
-      .run(`${prefix}%`, input.sinceTs);
+      .run(prefix, input.sinceTs);
 
     return Number(result?.changes ?? 0);
   }
@@ -961,9 +964,9 @@ export function deleteTrialProtectionEventsByIpPrefix(input: {
   const result = linkDb
     .prepare(`
       DELETE FROM trial_protection_events
-      WHERE ip LIKE ?
+      WHERE ip_prefix(ip) = ?
     `)
-    .run(`${prefix}%`);
+    .run(prefix);
 
   return Number(result?.changes ?? 0);
 }

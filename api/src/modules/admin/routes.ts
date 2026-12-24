@@ -15,8 +15,8 @@ import {
   getTrialDeviceMode,
   getTrialDeviceTtlHours,
   getTrialRequireVerifiedEmail,
-  setCachedTrialDeviceMode,
-  setCachedTrialDeviceTtlHours,
+  getTrialIpPrefixThresholds,
+  saveTrialProtectionSettings,
   setTrialRequireVerifiedEmail,
   logTrialEvent,
 } from "../device/deviceService.js";
@@ -757,55 +757,21 @@ export async function adminRoutes(app: FastifyInstance) {
 
     ensureDeviceTables();
 
-    let mode = getTrialDeviceMode();
-    let ttlHours = getTrialDeviceTtlHours();
-
-    let ipPrefixUsageThreshold = 2;
-    let ipPrefixAttemptThreshold = 3;
-    let ipPrefixDistinctDevicesThreshold = 3;
-    let ipPrefixUserAgentAttemptThreshold = 2;
-    let ipPrefixDistinctUsersThreshold = 3;
     let requireVerifiedEmail = getTrialRequireVerifiedEmail();
 
     try {
       const settingsRes = await shmShpunAppAdminSettingsGet(s.shmSessionId);
       const settings = settingsRes?.json?.settings ?? settingsRes?.json ?? {};
 
-      if (isTrialDeviceMode(settings?.trialDeviceMode)) {
-        mode = settings.trialDeviceMode;
-        setCachedTrialDeviceMode(settings.trialDeviceMode);
-      }
-
-      const ttlRaw = Number(settings?.trialDeviceTtlHours);
-      if (Number.isFinite(ttlRaw) && ttlRaw > 0) {
-        ttlHours = ttlRaw;
-        setCachedTrialDeviceTtlHours(ttlRaw);
-      }
-
-      const usageThresholdRaw = Number(settings?.trialIpPrefixUsageThreshold);
-      if (Number.isFinite(usageThresholdRaw) && usageThresholdRaw >= 1) {
-        ipPrefixUsageThreshold = Math.floor(usageThresholdRaw);
-      }
-
-      const attemptThresholdRaw = Number(settings?.trialIpPrefixAttemptThreshold);
-      if (Number.isFinite(attemptThresholdRaw) && attemptThresholdRaw >= 1) {
-        ipPrefixAttemptThreshold = Math.floor(attemptThresholdRaw);
-      }
-
-      const distinctDevicesThresholdRaw = Number(settings?.trialIpPrefixDistinctDevicesThreshold);
-      if (Number.isFinite(distinctDevicesThresholdRaw) && distinctDevicesThresholdRaw >= 1) {
-        ipPrefixDistinctDevicesThreshold = Math.floor(distinctDevicesThresholdRaw);
-      }
-
-      const userAgentAttemptThresholdRaw = Number(settings?.trialIpPrefixUserAgentAttemptThreshold);
-      if (Number.isFinite(userAgentAttemptThresholdRaw) && userAgentAttemptThresholdRaw >= 1) {
-        ipPrefixUserAgentAttemptThreshold = Math.floor(userAgentAttemptThresholdRaw);
-      }
-
-      const distinctUsersThresholdRaw = Number(settings?.trialIpPrefixDistinctUsersThreshold);
-      if (Number.isFinite(distinctUsersThresholdRaw) && distinctUsersThresholdRaw >= 1) {
-        ipPrefixDistinctUsersThreshold = Math.floor(distinctUsersThresholdRaw);
-      }
+      saveTrialProtectionSettings({
+        mode: settings?.trialDeviceMode,
+        ttlHours: settings?.trialDeviceTtlHours,
+        ipPrefixUsageThreshold: settings?.trialIpPrefixUsageThreshold,
+        ipPrefixAttemptThreshold: settings?.trialIpPrefixAttemptThreshold,
+        ipPrefixDistinctDevicesThreshold: settings?.trialIpPrefixDistinctDevicesThreshold,
+        ipPrefixUserAgentAttemptThreshold: settings?.trialIpPrefixUserAgentAttemptThreshold,
+        ipPrefixDistinctUsersThreshold: settings?.trialIpPrefixDistinctUsersThreshold,
+      });
 
       requireVerifiedEmail = boolFromAny(
         settings?.trialRequireVerifiedEmail ?? settings?.requireVerifiedEmail,
@@ -813,7 +779,7 @@ export async function adminRoutes(app: FastifyInstance) {
       );
       setTrialRequireVerifiedEmail(requireVerifiedEmail);
     } catch {
-      // fallback to cached/env/default values
+      // fallback to stored/env/default values
     }
 
     const nowTs = Math.floor(Date.now() / 1000);
@@ -863,13 +829,9 @@ export async function adminRoutes(app: FastifyInstance) {
 
     return reply.send({
       ok: true,
-      mode,
-      ttlHours,
-      ipPrefixUsageThreshold,
-      ipPrefixAttemptThreshold,
-      ipPrefixDistinctDevicesThreshold,
-      ipPrefixUserAgentAttemptThreshold,
-      ipPrefixDistinctUsersThreshold,
+      mode: getTrialDeviceMode(),
+      ttlHours: getTrialDeviceTtlHours(),
+      ...getTrialIpPrefixThresholds(),
       requireVerifiedEmail,
       devicesWithTrial: Number(devicesWithTrialRow?.cnt ?? 0),
       activeTrialGroups: Number(activeTrialGroupsRow?.cnt ?? 0),
@@ -1045,8 +1007,15 @@ export async function adminRoutes(app: FastifyInstance) {
       return reply.code(502).send({ ok: false, error: "shm_error" });
     }
 
-    setCachedTrialDeviceMode(mode);
-    setCachedTrialDeviceTtlHours(ttlHours);
+    saveTrialProtectionSettings({
+      mode,
+      ttlHours,
+      ipPrefixUsageThreshold,
+      ipPrefixAttemptThreshold,
+      ipPrefixDistinctDevicesThreshold,
+      ipPrefixUserAgentAttemptThreshold,
+      ipPrefixDistinctUsersThreshold,
+    });
     setTrialRequireVerifiedEmail(requireVerifiedEmail);
 
     return reply.send({

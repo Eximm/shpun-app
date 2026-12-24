@@ -73,7 +73,6 @@ const shm = createServer(async (req, res) => {
   res.end(JSON.stringify({
     ok: 1, data: { onboarding: { step_email: 1, step_password: 1 } },
     return_bonus: { pending: 0 }, first_pay: {}, return_offer: {},
-    settings: { trialRequireVerifiedEmail: true },
   }));
 });
 await new Promise<void>((resolve) => shm.listen(0, "127.0.0.1", resolve));
@@ -82,6 +81,9 @@ process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "shpun-email-selection-")
 const Fastify = (await import("fastify")).default;
 const { userRoutes } = await import("./routes.js");
 const { servicesRoutes } = await import("../services/routes.js");
+const { setTrialRequireVerifiedEmail } = await import("../device/deviceService.js");
+// SHM hides admin settings from clients, so the order route uses the locally stored flag.
+setTrialRequireVerifiedEmail(true);
 const { putSession } = await import("../../shared/session/sessionStore.js");
 putSession("email-test", { shmSessionId: "shm-test", shmUserId: 1844, createdAt: Date.now() });
 const app = Fastify();

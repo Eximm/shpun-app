@@ -18,7 +18,6 @@ import {
   shmShpunAppTemplate,
   shmStopUserService,
   shmStorageManageGetText,
-  shmShpunAppAdminSettingsGet,
 } from "../../shared/shm/shmClient.js";
 
 import {
@@ -27,7 +26,7 @@ import {
   getRequestUserAgent,
   getTrialDeviceMode,
   getTrialRequireVerifiedEmail,
-  setTrialRequireVerifiedEmail,
+  getTrialIpPrefixThresholds,
   hasDeviceUsedTrialInGroup,
   hasUserUsedTrialInGroup,
   getTrialRiskProfile,
@@ -1334,62 +1333,19 @@ export async function servicesRoutes(app: FastifyInstance) {
 
     let orderBlockMode: "off" | "same_type" | "any" = "off";
 
-    let trialIpPrefixUsageThreshold = 2;
-    let trialIpPrefixAttemptThreshold = 3;
-    let trialIpPrefixDistinctDevicesThreshold = 3;
-    let trialIpPrefixUserAgentAttemptThreshold = 2;
-    let trialIpPrefixDistinctUsersThreshold = 3;
-    let trialRequireVerifiedEmail = getTrialRequireVerifiedEmail();
+    const trialThresholds = getTrialIpPrefixThresholds();
+    const trialRequireVerifiedEmail = getTrialRequireVerifiedEmail();
 
     try {
-      const [orderRulesRes, adminSettingsRes] = await Promise.all([
-        shmShpunAppOrderRulesGet(shmSessionId),
-        shmShpunAppAdminSettingsGet(shmSessionId),
-      ]);
-
+      const orderRulesRes = await shmShpunAppOrderRulesGet(shmSessionId);
       if (orderRulesRes.ok) {
         const modeRaw = String((orderRulesRes.json as any)?.orderBlockMode ?? "off").trim();
         if (modeRaw === "off" || modeRaw === "same_type" || modeRaw === "any") {
           orderBlockMode = modeRaw;
         }
       }
-
-      if (adminSettingsRes.ok) {
-        const settings = (adminSettingsRes.json as any)?.settings ?? adminSettingsRes.json ?? {};
-
-        const usageThreshold = Number(settings?.trialIpPrefixUsageThreshold);
-        if (Number.isFinite(usageThreshold) && usageThreshold >= 1) {
-          trialIpPrefixUsageThreshold = Math.floor(usageThreshold);
-        }
-
-        const attemptThreshold = Number(settings?.trialIpPrefixAttemptThreshold);
-        if (Number.isFinite(attemptThreshold) && attemptThreshold >= 1) {
-          trialIpPrefixAttemptThreshold = Math.floor(attemptThreshold);
-        }
-
-        const distinctDevicesThreshold = Number(settings?.trialIpPrefixDistinctDevicesThreshold);
-        if (Number.isFinite(distinctDevicesThreshold) && distinctDevicesThreshold >= 1) {
-          trialIpPrefixDistinctDevicesThreshold = Math.floor(distinctDevicesThreshold);
-        }
-
-        const userAgentAttemptThreshold = Number(settings?.trialIpPrefixUserAgentAttemptThreshold);
-        if (Number.isFinite(userAgentAttemptThreshold) && userAgentAttemptThreshold >= 1) {
-          trialIpPrefixUserAgentAttemptThreshold = Math.floor(userAgentAttemptThreshold);
-        }
-
-        const distinctUsersThreshold = Number(settings?.trialIpPrefixDistinctUsersThreshold);
-        if (Number.isFinite(distinctUsersThreshold) && distinctUsersThreshold >= 1) {
-          trialIpPrefixDistinctUsersThreshold = Math.floor(distinctUsersThreshold);
-        }
-
-        trialRequireVerifiedEmail = boolFromAny(
-          settings?.trialRequireVerifiedEmail ?? settings?.requireVerifiedEmail,
-          trialRequireVerifiedEmail
-        );
-        setTrialRequireVerifiedEmail(trialRequireVerifiedEmail);
-      }
     } catch {
-      // use cached/env/default values
+      // keep the default
     }
 
     if (isTrialService && trialRequireVerifiedEmail) {
@@ -1618,11 +1574,7 @@ export async function servicesRoutes(app: FastifyInstance) {
         userAgent,
         deviceToken,
         trialGroup,
-        ipPrefixUsageThreshold: trialIpPrefixUsageThreshold,
-        ipPrefixAttemptThreshold: trialIpPrefixAttemptThreshold,
-        ipPrefixDistinctDevicesThreshold: trialIpPrefixDistinctDevicesThreshold,
-        ipPrefixUserAgentAttemptThreshold: trialIpPrefixUserAgentAttemptThreshold,
-        ipPrefixDistinctUsersThreshold: trialIpPrefixDistinctUsersThreshold,
+        ...trialThresholds,
       });
 
       const ipReuseRow = risk.exactIpReuseRow;
@@ -1650,13 +1602,7 @@ export async function servicesRoutes(app: FastifyInstance) {
           ipReuseUsage: ipReuseRow
             ? { usedAt: ipReuseRow.used_at, userId: ipReuseRow.user_id, serviceId: ipReuseRow.service_id, deviceToken: ipReuseRow.device_token }
             : null,
-          thresholds: {
-            ipPrefixUsageThreshold: trialIpPrefixUsageThreshold,
-            ipPrefixAttemptThreshold: trialIpPrefixAttemptThreshold,
-            ipPrefixDistinctDevicesThreshold: trialIpPrefixDistinctDevicesThreshold,
-            ipPrefixUserAgentAttemptThreshold: trialIpPrefixUserAgentAttemptThreshold,
-            ipPrefixDistinctUsersThreshold: trialIpPrefixDistinctUsersThreshold,
-          },
+          thresholds: trialThresholds,
           risk,
           ...trialMeta,
         },
@@ -1707,13 +1653,7 @@ export async function servicesRoutes(app: FastifyInstance) {
           reason: "trial_abuse_detected_on_ip_prefix",
           meta: {
             serviceId, trialGroup, isTrialService,
-            thresholds: {
-              ipPrefixUsageThreshold: trialIpPrefixUsageThreshold,
-              ipPrefixAttemptThreshold: trialIpPrefixAttemptThreshold,
-              ipPrefixDistinctDevicesThreshold: trialIpPrefixDistinctDevicesThreshold,
-              ipPrefixUserAgentAttemptThreshold: trialIpPrefixUserAgentAttemptThreshold,
-              ipPrefixDistinctUsersThreshold: trialIpPrefixDistinctUsersThreshold,
-            },
+            thresholds: trialThresholds,
             risk,
             ...trialMeta,
           },
