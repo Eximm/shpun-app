@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
+    "test:telegram-oidc": "tsx --test src/modules/auth/telegramOidc.test.ts",
     "test:email": "tsx --test src/shared/utils/email.test.ts src/modules/emailValidation/routes.test.ts src/modules/user/email.test.ts src/modules/auth/socialLinks.test.ts",
     "test:auth-reset": "tsx --test src/modules/auth/passwordResetCompatibility.test.ts",
-    "test:referral": "tsx --test src/shared/linkdb/referralAliasesRepo.test.ts src/modules/auth/referralRegistration.test.ts src/modules/auth/telegramFallback.test.ts",
+    "test:referral": "tsx --test src/shared/linkdb/referralAliasesRepo.test.ts src/modules/auth/referralRegistration.test.ts src/modules/auth/telegramFallback.test.ts src/modules/auth/telegramOidc.test.ts",
     "test:referral-analytics": "tsx --test src/modules/referrals/analytics.test.ts",
     "test:admin": "tsx --test src/modules/admin/overview.test.ts src/modules/admin/overview.monitoring.test.ts",
     "test:reviews": "tsx --test src/modules/reviews/repo.test.ts src/modules/reviews/routes.test.ts src/modules/reviews/notifications.test.ts",
@@ -38,6 +39,7 @@
     "@noble/hashes": "^2.0.1",
     "better-sqlite3": "^12.6.2",
     "fastify": "^4.29.1",
+    "jose": "^6.3.1",
     "web-push": "^3.6.7"
   },
   "devDependencies": {

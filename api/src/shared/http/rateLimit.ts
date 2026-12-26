@@ -29,6 +29,8 @@ type Rule = {
 // Generous limits: well above any real human cadence, low enough to blunt
 // automated abuse. Tuneable without touching route handlers.
 const RULES: Rule[] = [
+  { path: "/api/auth/telegram_oidc/begin", method: "POST", max: 20, windowMs: 60_000 },
+  { path: "/api/auth/telegram_oidc/complete", method: "POST", max: 20, windowMs: 60_000 },
   // Login + registration (same route, mode in body).
   { path: "/api/auth/password", method: "POST", max: 20, windowMs: 60_000 },
   // Password reset request (sends an email through SHM).

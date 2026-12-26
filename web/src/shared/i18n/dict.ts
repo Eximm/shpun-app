@@ -2,6 +2,11 @@ export type Lang = "ru" | "en";
 export type Dict = Record<string, string>;
 
 export const RU: Dict = {
+  "telegramOidc.continue": "Продолжить через Telegram",
+  "telegramOidc.loading": "Подготавливаем вход…",
+  "telegramOidc.retry": "Повторить подключение Telegram",
+  "telegramOidc.hint": "Выберите нужный аккаунт в окне Telegram.",
+  "telegramOidc.error": "Вход не завершён. Попробуйте ещё раз и подтвердите его в Telegram.",
   "appearance.frost.title": "Морозные узоры",
   "appearance.frost.hint": "Тонкие узоры по углам можно стереть. После паузы медленно вырастут новые — каждый раз разные.",
   "appearance.garland.settings_hint": "Огоньки под шапкой: касайтесь лампочек и пускайте световые волны.",
@@ -3421,6 +3426,11 @@ export const RU: Dict = {
 };
 
 export const EN: Dict = {
+  "telegramOidc.continue": "Continue with Telegram",
+  "telegramOidc.loading": "Preparing sign-in…",
+  "telegramOidc.retry": "Reconnect to Telegram",
+  "telegramOidc.hint": "Choose the account you want in the Telegram window.",
+  "telegramOidc.error": "Sign-in was not completed. Try again and confirm it in Telegram.",
   "appearance.frost.title": "Window frost",
   "appearance.frost.hint": "Wipe away the fine corner crystals. After a pause, a new, different pattern slowly grows back.",
   "appearance.garland.settings_hint": "Lights below the header: tap the bulbs and send waves of light.",

@@ -1,6 +1,7 @@
 ﻿// FILE: web/src/pages/Login.tsx
 
 import { EmailVerifyModal } from "./Profile";
+import { TelegramLoginButton, useTelegramOidc } from "../shared/telegram/TelegramLoginButton";
 import { resumeEasyLogin } from "../shared/easyLogin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -440,6 +441,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
   const lastToastRef            = useRef<{ msg: string; at: number }>({ msg: "", at: 0 });
 
   const botUsername = useMemo(() => getTelegramBotUsername(), []);
+  const telegramOidc = useTelegramOidc();
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const canPasswordLogin    = login.trim().length > 0 && password.length > 0;
@@ -1372,7 +1374,7 @@ export function Login({ easy = false }: { easy?: boolean }) {
         </div>
       </div>
       <div className="loginRegisterChoice__widget">
-        {botUsername ? (
+        {telegramOidc ? <TelegramLoginButton mode={authModal === "register" ? "register" : "login"} disabled={loading} metadata={buildReferralAuthPayload} onComplete={async response => { await goAfterAuth(response, "telegram"); }} /> : botUsername ? (
           <>
             <div id="tg-widget-container" className="login__widgetBox login__widgetBox--modal" />
             {(tgWidgetState === "idle" || tgWidgetState === "failed") && (

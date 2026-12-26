@@ -1,6 +1,8 @@
 ﻿// api/src/modules/auth/routes.ts
 
 import type { FastifyInstance } from "fastify";
+import { telegramOidcRoutes } from "./telegramOidc.js";
+import { bindTelegramWidgetRequest } from "../user/routes.js";
 import { clientIpFromRequest } from "../../shared/http/clientIpContext.js";
 import { createHash } from "node:crypto";
 import { verifyTelegramInitData, verifyTelegramWidgetPayload } from "../../shared/telegram/verifyInitData.js";
@@ -1086,6 +1088,21 @@ async function singleFlightTelegramWidgetAuth(
 ============================================================ */
 
 export async function authRoutes(app: FastifyInstance) {
+  telegramOidcRoutes(app, async (req, reply, body) => {
+    if (body.mode === "bind") return bindTelegramWidgetRequest(req, reply, body);
+    const resolved = await resolveTelegramWidgetSession(req, body);
+    if (!resolved.ok) return reply.code(resolved.status).send({ ok: false, error: resolved.error });
+    const shmSessionId = String(resolved.shmSessionId || "");
+    const identity = await shmGetUserIdentity(shmSessionId);
+    if (resolved.registered) await tryAttachReferral(shmSessionId, body.partner_id, body.referral_alias, { allowCampaign: true, shmUserId: identity.userId });
+    const localSid = createLocalSid();
+    putSession(localSid, { shmSessionId, shmUserId: identity.userId, login: identity.login, createdAt: Date.now(), telegramWidgetPayload: pickTelegramWidgetPayload(body) });
+    const tgId = String(body.id || "");
+    if (tgId && needsLegacyTelegramBind(resolved.source)) await bindTelegramToSession(req, shmSessionId, tgId, String(body.username || ""));
+    await updateAuthMeta(shmSessionId, req, "widget");
+    const ps = await getPasswordSetFlag(shmSessionId);
+    return reply.setCookie("sid", localSid, cookieOptions(req)).send({ ok: true, user_id: identity.userId, login: identity.login, next: ps === 1 ? "home" : "set_password" });
+  });
 
   // ── Telegram Mini App ────────────────────────────────────────────────────
   app.post("/auth/telegram", async (req, reply) => {

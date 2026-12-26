@@ -1,6 +1,6 @@
 // api/src/modules/user/routes.ts
 
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { clientIpFromRequest } from "../../shared/http/clientIpContext.js";
 import { getSessionFromRequest } from "../../shared/session/sessionStore.js";
 import { fetchMe } from "./me.js";
@@ -157,6 +157,96 @@ async function callShpunAppAction(
 }
 
 // ─── routes ──────────────────────────────────────────────────────────────────
+
+export async function bindTelegramWidgetRequest(req: FastifyRequest, reply: FastifyReply, body: any) {
+    const s = getSessionFromRequest(req);
+    if (!s?.shmSessionId) {
+      return reply.code(401).send({ ok: false, error: "not_authenticated" });
+    }
+
+
+    if (isProbablyEmptyTelegramWidgetPayload(body)) {
+      return reply.code(400).send({ ok: false, error: "missing_telegram_payload" });
+    }
+
+    let uid = Number((s as any)?.shmUserId ?? 0) || 0;
+    if (!uid) {
+      try {
+        const me = await fetchMe(s.shmSessionId);
+        uid = Number((me as any)?.meRaw?.user_id ?? 0) || 0;
+      } catch {
+        uid = 0;
+      }
+    }
+    if (!uid) {
+      return reply.code(502).send({ ok: false, error: "shm_user_lookup_failed" });
+    }
+
+    const r = await shmTelegramWebAuthBind(
+      s.shmSessionId,
+      pickTelegramWidgetPayload(body),
+      getClientIp(req)
+    );
+
+    const msg = extractShmMessage(r.json);
+    const bindResponse = r.json as any;
+    const bindResult = Array.isArray(bindResponse?.data)
+      ? bindResponse.data[0]
+      : bindResponse?.data ?? bindResponse;
+    const apiError = String(bindResult?.error ?? bindResponse?.error ?? "").trim();
+    const alreadyBound = isAlreadyBoundTelegramMessage(apiError || msg);
+    const telegramId = extractTelegramIdFromWidgetPayload(body);
+
+    if ((!r.ok || apiError) && !alreadyBound) {
+      const conflict = /already exists|already bound/i.test(apiError || msg);
+      const status = conflict ? 409 : r.status >= 400 ? r.status : 422;
+      return reply.code(status).send({
+        ok: false,
+        error: apiError || msg || "shm_telegram_bind_failed",
+        message: msg || null,
+        details: msg || String(r.text ?? "").slice(0, 300) || null,
+        detail: r.json ?? r.text ?? null,
+        shm: { status: r.status },
+      });
+    }
+
+    if (!telegramId) {
+      return reply.code(400).send({ ok: false, error: "telegram_id_missing" });
+    }
+
+    if (alreadyBound) {
+      const currentTg = await fetchTelegramUser(s.shmSessionId);
+      const currentTgId = extractTelegramIdFromShmTelegram(currentTg);
+      if (currentTgId !== telegramId) {
+        return reply.code(409).send({
+          ok: false,
+          error: "telegram_already_bound_to_another_account",
+          message: "Telegram account is already connected to another profile.",
+        });
+      }
+    }
+
+    // SHM 3.x уже создает запись Telegram через подписанный web-auth запрос выше.
+    // Шаблон сохраняет только метаданные ShpunApp и не должен менять login2.
+    const metadataRes = await callShpunAppAction(s.shmSessionId, "auth.telegram", {
+      telegram_id: telegramId,
+      telegram_login: String(body?.username ?? "").trim(),
+    });
+    const metadataMsg = extractShmMessage(metadataRes.json);
+    const metadataApiError = String((metadataRes.json as any)?.error ?? "").trim();
+    if (!metadataRes.ok || metadataApiError) {
+      return reply.code(metadataRes.status === 409 ? 409 : metadataRes.status || 502).send({
+        ok: false,
+        error: metadataApiError || metadataMsg || "telegram_metadata_update_failed",
+        message: metadataMsg || null,
+        details: "telegram_metadata_update_failed",
+        shm: { status: metadataRes.status },
+      });
+    }
+
+    const tg = await fetchTelegramUser(s.shmSessionId);
+    return reply.send({ ok: true, telegram: tg ?? null, result: r.json ?? null });
+}
 
 export async function userRoutes(app: FastifyInstance) {
   // GET /me
@@ -617,93 +707,5 @@ export async function userRoutes(app: FastifyInstance) {
   // POST /user/telegram/bind-widget
   // Реальная привязка Telegram Login Widget к текущему пользователю SHM.
   // После неё SHM сможет находить пользователя в /telegram/webapp/auth.
-  app.post("/user/telegram/bind-widget", async (req, reply) => {
-    const s = getSessionFromRequest(req);
-    if (!s?.shmSessionId) {
-      return reply.code(401).send({ ok: false, error: "not_authenticated" });
-    }
-
-    const body = (req.body ?? {}) as any;
-    if (isProbablyEmptyTelegramWidgetPayload(body)) {
-      return reply.code(400).send({ ok: false, error: "missing_telegram_payload" });
-    }
-
-    let uid = Number((s as any)?.shmUserId ?? 0) || 0;
-    if (!uid) {
-      try {
-        const me = await fetchMe(s.shmSessionId);
-        uid = Number((me as any)?.meRaw?.user_id ?? 0) || 0;
-      } catch {
-        uid = 0;
-      }
-    }
-    if (!uid) {
-      return reply.code(502).send({ ok: false, error: "shm_user_lookup_failed" });
-    }
-
-    const r = await shmTelegramWebAuthBind(
-      s.shmSessionId,
-      pickTelegramWidgetPayload(body),
-      getClientIp(req)
-    );
-
-    const msg = extractShmMessage(r.json);
-    const bindResponse = r.json as any;
-    const bindResult = Array.isArray(bindResponse?.data)
-      ? bindResponse.data[0]
-      : bindResponse?.data ?? bindResponse;
-    const apiError = String(bindResult?.error ?? bindResponse?.error ?? "").trim();
-    const alreadyBound = isAlreadyBoundTelegramMessage(apiError || msg);
-    const telegramId = extractTelegramIdFromWidgetPayload(body);
-
-    if ((!r.ok || apiError) && !alreadyBound) {
-      const conflict = /already exists|already bound/i.test(apiError || msg);
-      const status = conflict ? 409 : r.status >= 400 ? r.status : 422;
-      return reply.code(status).send({
-        ok: false,
-        error: apiError || msg || "shm_telegram_bind_failed",
-        message: msg || null,
-        details: msg || String(r.text ?? "").slice(0, 300) || null,
-        detail: r.json ?? r.text ?? null,
-        shm: { status: r.status },
-      });
-    }
-
-    if (!telegramId) {
-      return reply.code(400).send({ ok: false, error: "telegram_id_missing" });
-    }
-
-    if (alreadyBound) {
-      const currentTg = await fetchTelegramUser(s.shmSessionId);
-      const currentTgId = extractTelegramIdFromShmTelegram(currentTg);
-      if (currentTgId !== telegramId) {
-        return reply.code(409).send({
-          ok: false,
-          error: "telegram_already_bound_to_another_account",
-          message: "Telegram account is already connected to another profile.",
-        });
-      }
-    }
-
-    // SHM 3.x уже создает запись Telegram через подписанный web-auth запрос выше.
-    // Шаблон сохраняет только метаданные ShpunApp и не должен менять login2.
-    const metadataRes = await callShpunAppAction(s.shmSessionId, "auth.telegram", {
-      telegram_id: telegramId,
-      telegram_login: String(body?.username ?? "").trim(),
-    });
-    const metadataMsg = extractShmMessage(metadataRes.json);
-    const metadataApiError = String((metadataRes.json as any)?.error ?? "").trim();
-    if (!metadataRes.ok || metadataApiError) {
-      return reply.code(metadataRes.status === 409 ? 409 : metadataRes.status || 502).send({
-        ok: false,
-        error: metadataApiError || metadataMsg || "telegram_metadata_update_failed",
-        message: metadataMsg || null,
-        details: "telegram_metadata_update_failed",
-        shm: { status: metadataRes.status },
-      });
-    }
-
-    const tg = await fetchTelegramUser(s.shmSessionId);
-    return reply.send({ ok: true, telegram: tg ?? null, result: r.json ?? null });
-  });
+  app.post("/user/telegram/bind-widget", (req, reply) => bindTelegramWidgetRequest(req, reply, req.body));
 }

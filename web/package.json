@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test:telegram-oidc-browser": "node scripts/test-telegram-oidc-browser.cjs",
     "build": "tsc -b && vite build",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:hardcoded": "node scripts/check-hardcoded.mjs",

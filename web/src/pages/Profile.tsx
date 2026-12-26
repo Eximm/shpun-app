@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TelegramLoginButton, useTelegramOidc } from "../shared/telegram/TelegramLoginButton";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMe } from "../app/auth/useMe";
@@ -538,6 +539,7 @@ export function Profile() {
   const { me, loading, error, refetch } = useMe() as any;
   const { lang, setLang, t } = useI18n();
   const botUsername = useMemo(() => getTelegramBotUsername(), []);
+  const telegramOidc = useTelegramOidc();
   const [screen, setScreen] = useState<ProfileScreen>("main");
 
   const profile = me?.profile;
@@ -1389,13 +1391,13 @@ export function Profile() {
             {t("profile.telegram.bind.text", "Подтвердите свой Telegram-аккаунт. После подключения можно будет входить без пароля — удобно, быстро и без лишних ритуалов.")}
           </div>
         </div>
-        <div id="profile-tg-widget-container" style={{ minHeight: 46, display: "flex", alignItems: "center", justifyContent: "center", marginTop: 12 }} />
+        {telegramOidc ? <TelegramLoginButton mode="bind" onComplete={async () => { setTgModal(false); setTelegramLocal(null); await refetch?.(); showToast(t("profile.telegram.toast.linked", "Telegram подключён")); }} /> : <div id="profile-tg-widget-container" style={{ minHeight: 46, display: "flex", alignItems: "center", justifyContent: "center", marginTop: 12 }} />}
         {tgError && <div className="pre" style={{ marginTop: 8 }}>{tgError}</div>}
         <div className="actions actions--2" style={{ marginTop: 12 }}>
           <button className="btn" onClick={() => setTgModal(false)} disabled={savingTg} type="button">{t("profile.personal.cancel")}</button>
-          <button className="btn btn--primary" onClick={() => void mountTelegramBindWidget(true)} disabled={savingTg || tgWidgetState === "loading"} type="button">
+          {!telegramOidc && <button className="btn btn--primary" onClick={() => void mountTelegramBindWidget(true)} disabled={savingTg || tgWidgetState === "loading"} type="button">
             {savingTg ? "…" : tgWidgetState === "loading" ? t("profile.telegram.bind.loading", "Загружаем Telegram…") : t("profile.telegram.bind.cta", "Подключить через Telegram")}
-          </button>
+          </button>}
         </div>
       </Modal>
 
