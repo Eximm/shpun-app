@@ -67,7 +67,6 @@ export function TelegramLoginButton({ mode, metadata, onComplete, disabled = fal
       <img src={telegramIcon} className="loginAuthMethodButton__icon" alt="" aria-hidden="true" />
       <span>{t(error && !challenge ? "telegramOidc.retry" : busy || !challenge ? "telegramOidc.loading" : "telegramOidc.continue")}</span>
     </button>
-    <div style={{ fontSize: 12, opacity: .65, marginTop: 8, textAlign: "center", lineHeight: 1.45 }}>{t("telegramOidc.hint")}</div>
     {error && <p role="alert" style={{ color: "#f2b2b2", fontSize: 12 }}>{t("telegramOidc.error")}</p>}
   </div>;
 }

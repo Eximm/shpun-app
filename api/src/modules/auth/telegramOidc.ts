@@ -21,8 +21,14 @@ export async function verifyTelegramIdToken(token: string, clientId: string, non
     issuer: "https://oauth.telegram.org", audience: clientId, algorithms: ["RS256", "ES256"],
     maxTokenAge: "5m", requiredClaims: ["sub", "iat", "exp", "nonce", "id"], clockTolerance: 10,
   });
-  if (payload.nonce !== nonce || !Number.isSafeInteger(payload.id) || Number(payload.id) <= 0) throw new Error("invalid_telegram_identity");
-  return payload;
+  if (payload.nonce !== nonce) throw new Error("telegram_nonce_mismatch");
+  // Telegram deployments return this signed profile claim as a JSON number
+  // or a decimal string. Normalize only `id`; `sub` is a separate identifier.
+  const rawId = payload.id;
+  if (typeof rawId !== "number" && !(typeof rawId === "string" && /^[1-9]\d{0,15}$/.test(rawId))) throw new Error("telegram_id_invalid");
+  const id = Number(rawId);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("telegram_id_invalid");
+  return { ...payload, id };
 }
 // SHM currently consumes classic Telegram payloads. Bridge only verified OIDC
 // identities into that native format; never trust claims supplied by the client.
@@ -72,7 +78,16 @@ export function telegramOidcRoutes(app: FastifyInstance, complete: (req: Fastify
     if (context.mode === "bind" && getSessionFromRequest(req)?.shmUserId !== context.bindUserId) return reply.code(401).send({ ok: false, error: "not_authenticated" });
     let claims: JWTPayload;
     try { claims = await verifyTelegramIdToken(token, config.clientId, row.nonce, getKey); }
-    catch { return reply.code(401).send({ ok: false, error: "telegram_oidc_invalid" }); }
+    catch (error: unknown) {
+      // Emit only a bounded error category and claim name, never the JWT,
+      // key, payload, identity, exception object or provider response.
+      const value = error as { code?: string; claim?: string; message?: string };
+      const codes: Record<string, string> = { ERR_JWT_CLAIM_VALIDATION_FAILED: "claim_validation", ERR_JWT_EXPIRED: "expired_token", ERR_JWS_SIGNATURE_VERIFICATION_FAILED: "signature", ERR_JWKS_TIMEOUT: "key_timeout", ERR_JWKS_NO_MATCHING_KEY: "key_not_found" };
+      const reason = codes[value.code || ""] || (value.message === "telegram_nonce_mismatch" ? "nonce_mismatch" : value.message === "telegram_id_invalid" ? "id_format" : "token_validation");
+      const claim = ["id", "sub", "iat", "exp", "iss", "aud", "nonce", "nbf"].includes(value.claim || "") ? value.claim : undefined;
+      req.log.warn({ event: "TELEGRAM_OIDC_REJECTED", reason, claim }, "telegram_oidc_rejected");
+      return reply.code(401).send({ ok: false, error: "telegram_oidc_invalid" });
+    }
     // Atomic consume after verification, before session creation. Replay and
     // concurrent completions cannot authorize a second browser session.
     const consumed = db.prepare("DELETE FROM telegram_oidc_requests WHERE id=? AND secret_hash=? AND expires_at>?").run(id, digest(secret), Date.now());

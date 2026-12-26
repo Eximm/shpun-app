@@ -40,6 +40,12 @@ test("official login validates signatures and binds one-time results to the orig
     assert.deepEqual(responses.map(r => r.statusCode).sort(), [200, 401]);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].id, "456"); assert.equal(calls[0].mode, "login", "client cannot change login to registration at completion");
+    const stringId = (await post("begin", {})).json();
+    assert.equal((await post("complete", { ...stringId, id_token: await signed(stringId.nonce, { id: "456" }) })).json().id, "456", "signed numeric-string Telegram ID reaches the same billing identity");
+    for (const invalidId of ["456.0", "4e2", "", "0", -1, "9007199254740992"]) {
+      const invalid = (await post("begin", {})).json();
+      assert.equal((await post("complete", { ...invalid, id_token: await signed(invalid.nonce, { id: invalidId }) })).statusCode, 401);
+    }
     const expired = (await post("begin", {})).json();
     linkDb.prepare("UPDATE telegram_oidc_requests SET expires_at=0 WHERE id=?").run(expired.id);
     assert.equal((await post("complete", { ...expired, id_token: await signed(expired.nonce) })).statusCode, 401);
