@@ -31,6 +31,7 @@ type ApiServiceItem = {
   userServiceId: number;
   serviceId: number;
   title: string;
+  displayName?: string | null; // своё название, заданное владельцем
   descr: string;
   category: string;
   status: UiStatus;
@@ -50,6 +51,9 @@ type ServiceKind = "amneziawg" | "marzban" | "flex" | "marzban_router" | "unknow
 /* ─── Utils ─────────────────────────────────────────────────────────────── */
 
 type T = (k: string, fb?: string) => string;
+
+const NAME_MAX = 40;
+function serviceName(s: ApiServiceItem) { return s.displayName || s.title; }
 
 function go(url: string) { window.location.assign(url); }
 
@@ -237,7 +241,7 @@ function Modal({ title, open, children, confirmText, cancelText, loading, error,
   confirmClassName = "btn btn--primary", onClose, onConfirm, footerHint, closeLabel }: {
   title: string; open: boolean; children: React.ReactNode; confirmText?: string; cancelText?: string;
   loading?: boolean; error?: string | null; confirmClassName?: string;
-  onClose: () => void; onConfirm: () => void; footerHint: string; closeLabel: string;
+  onClose: () => void; onConfirm: () => void; footerHint?: string; closeLabel: string;
 }) {
   const { t } = useI18n();
   const resolvedConfirmText = confirmText ?? t("common.ok");
@@ -264,7 +268,7 @@ function Modal({ title, open, children, confirmText, cancelText, loading, error,
             <button className="btn" onClick={onClose} disabled={!!loading}>{resolvedCancelText}</button>
             <button className={confirmClassName} onClick={onConfirm} disabled={!!loading}>{loading ? "…" : resolvedConfirmText}</button>
           </div>
-          <p className="p" style={{ opacity: 0.55, fontSize: 12, marginTop: 8 }}>{footerHint}</p>
+          {footerHint && <p className="p" style={{ opacity: 0.55, fontSize: 12, marginTop: 8 }}>{footerHint}</p>}
         </div>
       </div>
     </div>
@@ -577,11 +581,12 @@ function EasyConnect({ usi, mobileUsi, t, embedded }: { embedded?: boolean; usi:
 
 /* ─── ServiceRow — одна услуга ───────────────────────────────────────────── */
 
-function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, t, isChild = false, mobileKey = null }: {
+function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, onAskRename, t, isChild = false, mobileKey = null }: {
   s: ApiServiceItem; expanded: boolean; connectOpen: boolean; isChild?: boolean;
   mobileKey?: ApiServiceItem | null;
   onToggle: () => void; onToggleConnect: () => void; onRefresh: () => void;
-  onAskDelete: (s: ApiServiceItem) => void; onAskStop: (s: ApiServiceItem) => void; t: T;
+  onAskDelete: (s: ApiServiceItem) => void; onAskStop: (s: ApiServiceItem) => void;
+  onAskRename: (s: ApiServiceItem) => void; t: T;
 }) {
   const tint       = statusTint(s.status);
   const kind       = detectKind(s.category);
@@ -619,8 +624,9 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
             </span>
           </div>
           <div style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,.90)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            #{s.userServiceId} — {s.title}
+            #{s.userServiceId} — {serviceName(s)}
           </div>
+          {s.displayName && <div style={{ fontSize: 11, color: "rgba(255,255,255,.55)", marginTop: 2 }}>{s.title}</div>}
           {(until || hint) && (
             <div style={{ fontSize: 10, color: "rgba(255,255,255,.40)", marginTop: 2 }}>
               {until ? `${t("services.meta.until")}: ${until}` : ""}{until && hint ? " · " : ""}{hint}
@@ -656,6 +662,11 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
       {/* Действия */}
       {expanded && (
         <div className="svc-row__details" style={{ padding: "0 12px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
+          {!isChild && s.status !== "removed" && (
+            <button className="btn" onClick={() => onAskRename(s)} type="button" style={{ width: "100%" }}>
+              ✏️ {t("services.rename.button")}
+            </button>
+          )}
           {!isChild && canStopStatus(s.status) && (
             <button className="btn" onClick={() => onAskStop(s)} type="button" style={{ width: "100%", fontSize: 11, color: "rgba(255,255,255,.40)", borderColor: "rgba(255,255,255,.08)" }}>
               🛑 {t("services.stop.button")}
@@ -725,11 +736,12 @@ function ServiceRow({ s, expanded, connectOpen, onToggle, onToggleConnect, onRef
 
 /* ─── ServiceCard — основная карточка, может содержать WL ───────────────── */
 
-function ServiceCard({ main, children, expandedId, connectOpenId, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, t }: {
+function ServiceCard({ main, children, expandedId, connectOpenId, onToggle, onToggleConnect, onRefresh, onAskDelete, onAskStop, onAskRename, t }: {
   main: ApiServiceItem; children: ApiServiceItem[];
   expandedId: number | null; connectOpenId: number | null;
   onToggle: (id: number) => void; onToggleConnect: (id: number) => void; onRefresh: () => void;
-  onAskDelete: (s: ApiServiceItem) => void; onAskStop: (s: ApiServiceItem) => void; t: T;
+  onAskDelete: (s: ApiServiceItem) => void; onAskStop: (s: ApiServiceItem) => void;
+  onAskRename: (s: ApiServiceItem) => void; t: T;
 }) {
   const tint = statusTint(main.status);
   const mobileKey = main.category === "remnawave" ? children.find((child) => isFlexPlus(child.category) && child.status !== "removed") ?? null : null;
@@ -761,6 +773,7 @@ function ServiceCard({ main, children, expandedId, connectOpenId, onToggle, onTo
         onRefresh={onRefresh}
         onAskDelete={onAskDelete}
         onAskStop={onAskStop}
+        onAskRename={onAskRename}
         mobileKey={mobileKey}
         t={t}
       />
@@ -790,6 +803,7 @@ function ServiceCard({ main, children, expandedId, connectOpenId, onToggle, onTo
               onRefresh={onRefresh}
               onAskDelete={onAskDelete}
               onAskStop={onAskStop}
+              onAskRename={onAskRename}
               t={t}
             />
           </div>
@@ -841,6 +855,11 @@ export function Services() {
   const [stopTarget, setStopTarget] = useState<ApiServiceItem | null>(null);
   const [stopBusy,   setStopBusy]   = useState(false);
   const [stopError,  setStopError]  = useState<unknown>(null);
+
+  const [renameTarget, setRenameTarget] = useState<ApiServiceItem | null>(null);
+  const [renameText,   setRenameText]   = useState("");
+  const [renameBusy,   setRenameBusy]   = useState(false);
+  const [renameError,  setRenameError]  = useState(false);
 
   const [openGroups, setOpenGroups] = useState<Record<ServiceKind, boolean>>(
     () => readGroupsState() ?? { amneziawg: false, marzban: true, flex: true, marzban_router: false, unknown: false }
@@ -901,6 +920,21 @@ export function Services() {
       await load({ silent: true });
     } catch (e) { setStopError(e); toastApiError(e, { title: t("services.toast.block_failed") }); }
     finally { setStopBusy(false); }
+  }
+
+  async function onConfirmRename() {
+    if (!renameTarget || renameBusy) return;
+    setRenameBusy(true); setRenameError(false);
+    const usi = renameTarget.userServiceId;
+    try {
+      const r = await apiFetch(`/services/${encodeURIComponent(String(usi))}/name`, {
+        method: "PUT", body: { displayName: renameText },
+      }) as { displayName: string | null };
+      setItems((cur) => cur.map((x) => x.userServiceId === usi ? { ...x, displayName: r.displayName } : x));
+      setRenameTarget(null);
+      toast.success(t("services.rename.saved"));
+    } catch { setRenameError(true); }
+    finally { setRenameBusy(false); }
   }
 
   async function onConfirmDelete() {
@@ -975,7 +1009,7 @@ export function Services() {
     for (const it of items) {
       const before = prev.get(it.userServiceId); const after = cur.get(it.userServiceId);
       if (!before || !after || before === after) continue;
-      const title = it.title || `${t("services.item")} #${it.userServiceId}`;
+      const title = serviceName(it) || `${t("services.item")} #${it.userServiceId}`;
       if (after === "blocked") toast.error(title, { description: getMood("service_blocked") ?? t("services.toast.service_blocked") });
       else if (after === "not_paid") toast.info(title, { description: t("services.toast.service_not_paid_long") });
       else if (after === "active" && ["pending","not_paid","blocked","init"].includes(before)) toast.success(title, { description: getMood("service_activated") ?? t("services.toast.service_active_desc") });
@@ -1187,6 +1221,7 @@ export function Services() {
                         onRefresh={() => void load({ silent: false })}
                         onAskDelete={(svc) => { setDeleteError(null); setDeleteTarget(svc); }}
                         onAskStop={(svc) => { setStopError(null); setStopTarget(svc); }}
+                        onAskRename={(svc) => { setRenameError(false); setRenameText(svc.displayName ?? ""); setRenameTarget(svc); }}
                         t={t}
                       />
                     ))}
@@ -1206,11 +1241,30 @@ export function Services() {
         </div>
       )}
 
+      {/* ── Rename modal ── */}
+      <Modal
+        title={t("services.rename.title")}
+        open={!!renameTarget} loading={renameBusy} error={renameError ? t("services.rename.failed") : null}
+        onClose={() => { if (!renameBusy) setRenameTarget(null); }}
+        onConfirm={onConfirmRename} confirmText={t("services.rename.save")}
+        cancelText={t("services.cancel")} closeLabel={t("services.close")}>
+        {renameTarget && (
+          <form onSubmit={(e) => { e.preventDefault(); void onConfirmRename(); }}>
+            <label className="p" htmlFor="service-name" style={{ display: "block", marginBottom: 8 }}>
+              {t("services.rename.hint").replace("{title}", renameTarget.title)}
+            </label>
+            <input id="service-name" className="input" autoFocus autoComplete="off" maxLength={NAME_MAX}
+              value={renameText} placeholder={renameTarget.title} readOnly={renameBusy}
+              onChange={(e) => setRenameText(e.target.value)} />
+          </form>
+        )}
+      </Modal>
+
       {/* ── Stop modal ── */}
       {hasActiveServices && !paySuccessOpen && new URLSearchParams(location.search).get("assistant") !== "1" && <PasswordReminder />}
 
       <Modal
-        title={stopTarget ? t("services.modal.stop.title_named").replace("{title}", stopTarget.title) : t("services.modal.stop.title")}
+        title={stopTarget ? t("services.modal.stop.title_named").replace("{title}", serviceName(stopTarget)) : t("services.modal.stop.title")}
         open={!!stopTarget} loading={stopBusy} error={stopErrText} confirmClassName="btn btn--danger"
         onClose={() => { if (!stopBusy) { setStopTarget(null); setStopError(null); } }}
         onConfirm={onConfirmStop} confirmText={t("services.stop.button")}
@@ -1218,7 +1272,7 @@ export function Services() {
         {stopTarget && (
           <>
             <p className="p"><b>{t("services.modal.stop.what_happens")}</b></p>
-            <p className="p">{t("services.modal.stop.text").replace("{title}", stopTarget.title)}</p>
+            <p className="p">{t("services.modal.stop.text").replace("{title}", serviceName(stopTarget))}</p>
             <div className="pre" style={{ borderColor: "rgba(245,158,11,.28)", marginTop: 10 }}>
               <div>⚠️ {t("services.modal.stop.warn1")}</div>
               <div>{t("services.modal.stop.warn2")}</div>
@@ -1235,7 +1289,7 @@ export function Services() {
 
       {/* ── Delete modal ── */}
       <Modal
-        title={deleteTarget ? t("services.modal.delete.title_named").replace("{title}", deleteTarget.title) : t("services.modal.delete.title")}
+        title={deleteTarget ? t("services.modal.delete.title_named").replace("{title}", serviceName(deleteTarget)) : t("services.modal.delete.title")}
         open={!!deleteTarget} loading={deleteBusy} error={deleteErrText} confirmClassName="btn btn--danger"
         onClose={() => { if (!deleteBusy) { setDeleteTarget(null); setDeleteError(null); } }}
         onConfirm={onConfirmDelete} confirmText={t("services.delete.confirm")}

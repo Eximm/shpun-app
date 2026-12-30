@@ -37,6 +37,7 @@ import {
 } from "../device/deviceService.js";
 
 import { listServiceCategories } from "../../shared/linkdb/serviceCategoriesRepo.js";
+import { listServiceNames, normalizeServiceName, setServiceName } from "../../shared/linkdb/serviceNamesRepo.js";
 import { validateRegistrationEmailBasic } from "../../shared/utils/email.js";
 import { readCurrentEmail as readTrialEmailState } from "../../shared/shm/userEmail.js";
 import {
@@ -514,6 +515,7 @@ export async function servicesRoutes(app: FastifyInstance) {
     const raw = (r.json as any)?.data ?? [];
     const list = Array.isArray(raw) ? raw : [];
 
+    const names = listServiceNames(getSessionUserId(req) ?? 0);
     const items = list.map((us: any) => {
       const svc = us?.service ?? {};
       const expireAt = toIso(us?.expire);
@@ -523,6 +525,7 @@ export async function servicesRoutes(app: FastifyInstance) {
         userServiceId: Number(us?.user_service_id ?? 0) || 0,
         serviceId: Number(us?.service_id ?? 0) || 0,
         title: String(svc?.name ?? "Service"),
+        displayName: names.get(Number(us?.user_service_id ?? 0)) ?? null,
         descr: String(svc?.descr ?? ""),
         category: String(svc?.category ?? ""),
         status: mapStatus(us?.status),
@@ -553,6 +556,38 @@ export async function servicesRoutes(app: FastifyInstance) {
     };
 
     return reply.send({ ok: true, items, summary });
+  });
+
+  // The owner's own name of a service. Kept here, billing is not changed.
+  app.put("/services/:usi/name", async (req, reply) => {
+    const shmSessionId = ensureAuthed(req, reply);
+    if (!shmSessionId) return;
+    const owner = getSessionUserId(req);
+    if (!owner) return sendNotAuthenticated(reply);
+
+    const usi = Number((req.params as any)?.usi ?? 0);
+    if (!Number.isSafeInteger(usi) || usi <= 0) {
+      return reply.code(400).send({ ok: false, error: "bad_request", details: "usi_required" });
+    }
+    const name = normalizeServiceName((req.body as any)?.displayName);
+    if (name === undefined) return reply.code(400).send({ ok: false, error: "invalid_name" });
+
+    const svc = await loadUserServiceByUsi(shmSessionId, usi);
+    if (!svc.ok) {
+      if (svc.status === 401 || svc.status === 403) return sendNotAuthenticated(reply);
+      return sendShmError(reply, {
+        status: svc.status,
+        details: svc.json ?? svc.text,
+        debug: isDebug(req),
+        message: "Не удалось сохранить название. Попробуйте ещё раз.",
+      });
+    }
+    // An additional key belongs to its main service and has no name of its own.
+    if (!svc.item || Number(svc.item?.parent ?? 0) > 0) {
+      return reply.code(404).send({ ok: false, error: "service_not_found" });
+    }
+    setServiceName(owner, usi, name);
+    return reply.send({ ok: true, usi, displayName: name });
   });
 
   app.post("/services/:usi/stop", async (req, reply) => {
