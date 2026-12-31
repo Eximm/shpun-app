@@ -29,6 +29,8 @@ const navigationRoute = new NavigationRoute(handler, {
   denylist: [
     /^\/easy\/(?:authorize|callback)(?:$|[?#])/,
     /^\/login\/easy(?:$|[?#])/,
+    // The public Easy installer (nginx): a download, never a page of the cabinet.
+    /^\/updates\//,
     /^\/api\//,
     /^\/vpn(?:-router)?\.html(?:$|[?#])/,
     /^\/robots\.txt(?:$|[?#])/,
