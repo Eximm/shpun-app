@@ -223,9 +223,9 @@ test("API: anonymous 401, non-admin 403, mirrors rejected", async () => {
     assert.equal((await get(url)).statusCode, 401, url);
     assert.equal((await get(url, "sid-user")).statusCode, 403, url);
   }
-  assert.equal((await put({ cpLimit: 1 })).statusCode, 401);
-  assert.equal((await put({ cpLimit: 1 }, "sid-user")).statusCode, 403);
-  assert.equal(repo.getTrafficSettings().cpLimit, 30);
+  assert.equal((await put({ intervalSec: 90 })).statusCode, 401);
+  assert.equal((await put({ intervalSec: 90 }, "sid-user")).statusCode, 403);
+  assert.equal(repo.getTrafficSettings().intervalSec, 60);
   assert.equal((await get(`${mirrorId}/traffic`, "sid-admin")).json().error, "routing_not_enabled");
 });
 
@@ -258,10 +258,37 @@ test("API: history validates input", async () => {
 });
 
 test("API: settings are validated and persisted", async () => {
-  const r = await put({ intervalSec: 120, mbPerCp: 200.5 }, "sid-admin");
-  assert.deepEqual(r.json().settings, { intervalSec: 120, cpLimit: 30, mbPerCp: 200.5 });
-  for (const bad of [{ intervalSec: 1 }, { intervalSec: 60.5 }, { cpLimit: 0 }, { mbPerCp: "180" }, { cpLimit: null }]) {
+  const r = await put({ intervalSec: 120 }, "sid-admin");
+  assert.deepEqual(r.json().settings, { intervalSec: 120 });
+  for (const bad of [{ intervalSec: 1 }, { intervalSec: 60.5 }, { intervalSec: "60" }, { intervalSec: null }]) {
     assert.equal((await put(bad, "sid-admin")).statusCode, 400, JSON.stringify(bad));
   }
-  assert.deepEqual(repo.getTrafficSettings(), { intervalSec: 120, cpLimit: 30, mbPerCp: 200.5 });
+  assert.deepEqual(repo.getTrafficSettings(), { intervalSec: 120 });
+  // A row saved by an older version may carry removed keys.
+  linkDb.prepare("UPDATE gateway_traffic_settings SET value = ?").run('{"intervalSec":90,"cpLimit":200,"mbPerCp":250}');
+  assert.deepEqual(repo.getTrafficSettings(), { intervalSec: 90 });
+});
+
+test("API: route labels are admin-only, validated, per gateway and removable", async () => {
+  const save = (payload: any, sid?: string, id = gwId) =>
+    app.inject({ method: "PUT", url: `/api/admin/gateways/${id}/traffic/label`, headers: sid ? { "x-app-sid": sid } : {}, payload });
+  const ok = { backend: "some_route", label: " LTE reserve ", note: "shared hosting", pinned: true };
+  assert.equal((await save(ok)).statusCode, 401);
+  assert.equal((await save(ok, "sid-user")).statusCode, 403);
+  assert.equal((await save(ok, "sid-admin", mirrorId)).json().error, "routing_not_enabled");
+  for (const bad of [{ ...ok, backend: "a b" }, { ...ok, label: 1 }, { ...ok, label: "x".repeat(81) }, { ...ok, note: "x".repeat(501) }, { ...ok, pinned: "yes" }]) {
+    assert.equal((await save(bad, "sid-admin")).statusCode, 400);
+  }
+  assert.equal(repo.listTrafficLabels(gwId).size, 0);
+
+  assert.equal((await save(ok, "sid-admin")).statusCode, 200);
+  const now = Math.floor(Date.now() / 1000);
+  repo.saveTrafficCycle(gwId, now, 60, [delta(1, 1, "some_route"), delta(1, 1, "plain")]);
+  const by = Object.fromEntries((await get(`${gwId}/traffic`, "sid-admin")).json().backends.map((b: any) => [b.backend, b]));
+  assert.deepEqual([by.some_route.label, by.some_route.note, by.some_route.pinned], ["LTE reserve", "shared hosting", true]);
+  assert.deepEqual([by.plain.label, by.plain.note, by.plain.pinned], ["", "", false]);
+  assert.equal(repo.listTrafficLabels(A.id).size, 0);
+
+  await save({ ...ok, label: "", note: " ", pinned: false }, "sid-admin");
+  assert.equal(repo.listTrafficLabels(gwId).size, 0);
 });

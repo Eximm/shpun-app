@@ -46,6 +46,15 @@ CREATE TABLE IF NOT EXISTS gateway_traffic_state (
   last_error TEXT
 );
 
+CREATE TABLE IF NOT EXISTS gateway_traffic_labels (
+  gateway_id INTEGER NOT NULL,
+  backend TEXT NOT NULL,
+  label TEXT NOT NULL,
+  note TEXT NOT NULL,
+  pinned INTEGER NOT NULL,
+  PRIMARY KEY (gateway_id, backend)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS gateway_traffic_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   value TEXT NOT NULL,
@@ -57,25 +66,18 @@ CREATE TABLE IF NOT EXISTS gateway_traffic_settings (
 
 export type TrafficSettings = {
   intervalSec: number;
-  /** Hosting plan limit in CP (Jino X1 = 30). */
-  cpLimit: number;
-  /** Rough, unconfirmed estimate: megabytes (10^6) of traffic per 1 CP. */
-  mbPerCp: number;
 };
 
-export const DEFAULT_TRAFFIC_SETTINGS: TrafficSettings = { intervalSec: 60, cpLimit: 30, mbPerCp: 180 };
+export const DEFAULT_TRAFFIC_SETTINGS: TrafficSettings = { intervalSec: 60 };
 
 const SETTING_BOUNDS: Record<keyof TrafficSettings, [number, number]> = {
   intervalSec: [15, 3600],
-  cpLimit: [1, 1_000_000],
-  mbPerCp: [1, 1_000_000],
 };
 const SETTING_KEYS = Object.keys(SETTING_BOUNDS) as (keyof TrafficSettings)[];
 
 function validSetting(key: keyof TrafficSettings, value: unknown): value is number {
   const [min, max] = SETTING_BOUNDS[key];
-  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) return false;
-  return key !== "intervalSec" || Number.isInteger(value);
+  return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 }
 
 export function getTrafficSettings(): TrafficSettings {
@@ -107,6 +109,39 @@ export function updateTrafficSettings(input: Record<string, unknown>): TrafficSe
     INSERT INTO gateway_traffic_settings (id, value) VALUES (1, ?)
     ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
   `).run(JSON.stringify(next));
+  return next;
+}
+
+/* ── Route labels ────────────────────────────────────────────────────────── */
+
+/** Admin's own name and comment for a backend; `pinned` routes are listed first. */
+export type TrafficLabel = { label: string; note: string; pinned: boolean };
+
+export const EMPTY_TRAFFIC_LABEL: TrafficLabel = { label: "", note: "", pinned: false };
+const LABEL_MAX = 80;
+const NOTE_MAX = 500;
+
+export function listTrafficLabels(gatewayId: number): Map<string, TrafficLabel> {
+  const rows = linkDb.prepare(`
+    SELECT backend, label, note, pinned FROM gateway_traffic_labels WHERE gateway_id = ?
+  `).all(gatewayId) as { backend: string; label: string; note: string; pinned: number }[];
+  return new Map(rows.map((r) => [r.backend, { label: r.label, note: r.note, pinned: r.pinned !== 0 }]));
+}
+
+/** Replaces the label; returns null (nothing stored) on invalid input. An empty label removes the row. */
+export function saveTrafficLabel(gatewayId: number, backend: string, input: Record<string, unknown>): TrafficLabel | null {
+  const { label, note, pinned } = input;
+  if (typeof label !== "string" || typeof note !== "string" || typeof pinned !== "boolean") return null;
+  const next: TrafficLabel = { label: label.trim(), note: note.trim(), pinned };
+  if (next.label.length > LABEL_MAX || next.note.length > NOTE_MAX) return null;
+  if (!next.label && !next.note && !next.pinned) {
+    linkDb.prepare(`DELETE FROM gateway_traffic_labels WHERE gateway_id = ? AND backend = ?`).run(gatewayId, backend);
+  } else {
+    linkDb.prepare(`
+      INSERT INTO gateway_traffic_labels (gateway_id, backend, label, note, pinned) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(gateway_id, backend) DO UPDATE SET label = excluded.label, note = excluded.note, pinned = excluded.pinned
+    `).run(gatewayId, backend, next.label, next.note, next.pinned ? 1 : 0);
+  }
   return next;
 }
 
