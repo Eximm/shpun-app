@@ -9932,14 +9932,10 @@ button.reviews-star:not(:disabled) {
 .gw-traffic__chevron { color: var(--muted); flex: 0 0 auto; }
 .gw-traffic__cell { display: flex; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; font-size: 12.5px; }
 .gw-traffic__label { display: none; font-size: 11px; color: var(--muted); }
+.gw-traffic__about { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; }
+.gw-traffic__note { flex: 1 1 200px; margin: 0; font-size: 12.5px; white-space: pre-line; overflow-wrap: anywhere; }
+.gw-traffic__pin { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .gw-traffic__graphs { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 12px; container-type: inline-size; container-name: mon-history; }
-.gw-cp { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: 13px; }
-.gw-cp__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
-.gw-cp__bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.gw-cp__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.gw-cp__bar > .is-warn { background: var(--warn); }
-.gw-cp__bar > .is-bad { background: var(--danger); }
-.gw-cp__note { margin: 0; font-size: 12px; }
 
 @media (max-width: 720px) {
   .gw-traffic__head { display: none; }

@@ -140,9 +140,11 @@ export function applyEdit(id: number, preview: EditPreview) {
 }
 
 export type TrafficRange = "24h" | "7d";
-export type TrafficSettings = { intervalSec: number; cpLimit: number; mbPerCp: number };
+export type TrafficSettings = { intervalSec: number };
 /** Speeds are bytes per second; `in` = from clients, `out` = to clients. */
-export type TrafficBackend = {
+/** Set by the admin on the tab; empty when not set. */
+export type TrafficLabel = { label: string; note: string; pinned: boolean };
+export type TrafficBackend = TrafficLabel & {
   backend: string;
   inBps: number | null;
   outBps: number | null;
@@ -171,6 +173,9 @@ export type TrafficHistoryResp = {
   points: { ts: number; inBps: number | null; outBps: number | null; bytesIn: number; bytesOut: number }[];
 };
 
+export function saveTrafficLabel(id: number, backend: string, label: TrafficLabel) {
+  return apiFetch<{ ok: true } & TrafficLabel>(`${base(id)}/traffic/label`, { method: "PUT", body: { backend, ...label } });
+}
 export function fetchTraffic(id: number) {
   return apiFetch<TrafficResp>(`${base(id)}/traffic`);
 }

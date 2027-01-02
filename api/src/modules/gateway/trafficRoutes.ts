@@ -9,10 +9,13 @@ import { listMonitoredServers } from "../serverStatus/repo.js";
 import { isRoutingGateway, loadGateway, requireAdmin } from "./routes.js";
 import { applyTrafficInterval, startTrafficCollector } from "./trafficCollector.js";
 import {
+  EMPTY_TRAFFIC_LABEL,
   getTrafficSettings,
   getTrafficState,
   listBackendTraffic,
+  listTrafficLabels,
   queryTrafficHistory,
+  saveTrafficLabel,
   trafficCollectedSince,
   updateTrafficSettings,
 } from "./trafficRepo.js";
@@ -40,6 +43,7 @@ export async function gatewayTrafficRoutes(app: FastifyInstance) {
     const settings = getTrafficSettings();
     const state = getTrafficState(gw.id);
     const backends = listBackendTraffic(gw.id, now);
+    const labels = listTrafficLabels(gw.id);
     const lastSampleAt = backends.reduce<number | null>((m, b) => Math.max(m ?? 0, b.lastTs), null);
     const stale = state.lastOkAt != null && now - state.lastOkAt > staleAfterSec(settings.intervalSec);
     const status = stale ? "stale" : backends.length > 0 ? "ok" : state.lastOkAt != null ? "warming" : "no_data";
@@ -57,6 +61,7 @@ export async function gatewayTrafficRoutes(app: FastifyInstance) {
         const live = !stale && lastTs === lastSampleAt;
         return {
           ...totals,
+          ...(labels.get(totals.backend) ?? EMPTY_TRAFFIC_LABEL),
           inBps: live ? inBps : null,
           outBps: live ? outBps : null,
           sessionsCur: live ? sessionsCur : null,
@@ -76,7 +81,19 @@ export async function gatewayTrafficRoutes(app: FastifyInstance) {
     return reply.send({ ok: true, backend, range, ...queryTrafficHistory(gw.id, backend, range, Math.floor(Date.now() / 1000)) });
   });
 
-  // PUT /api/admin/gateways/traffic/settings — { intervalSec?, cpLimit?, mbPerCp? }.
+  // PUT /api/admin/gateways/:id/traffic/label — { backend, label, note, pinned }.
+  app.put("/admin/gateways/:id/traffic/label", async (req, reply) => {
+    if (!(await requireAdmin(req, reply))) return;
+    const gw = loadGateway(req, reply);
+    if (!gw) return;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (!isValidHaproxyName(body.backend)) return reply.code(400).send({ ok: false, error: "invalid_name" });
+    const label = saveTrafficLabel(gw.id, body.backend, body);
+    if (!label) return reply.code(400).send({ ok: false, error: "invalid_label" });
+    return reply.send({ ok: true, ...label });
+  });
+
+  // PUT /api/admin/gateways/traffic/settings — { intervalSec? }.
   app.put("/admin/gateways/traffic/settings", async (req, reply) => {
     if (!(await requireAdmin(req, reply))) return;
     const body = req.body;

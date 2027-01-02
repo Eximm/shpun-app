@@ -12,13 +12,15 @@ import { ErrorLine, Field, FormDialog } from "./EditDialogs";
 import {
   fetchTraffic,
   fetchTrafficHistory,
+  saveTrafficLabel,
   saveTrafficSettings,
   type TrafficBackend,
+  type TrafficLabel,
   type TrafficRange,
   type TrafficResp,
   type TrafficSettings,
 } from "./gatewayApi";
-import { BACKEND_LABEL_KEYS, CP_BACKEND, estimateCp, formatSpeed, splitVolume } from "./trafficFormat";
+import { formatSpeed, splitVolume } from "./trafficFormat";
 
 const RANGES: TrafficRange[] = ["24h", "7d"];
 const DAY = 86400;
@@ -45,8 +47,9 @@ export function TrafficTab({ gatewayId }: { gatewayId: number }) {
   const { t } = useI18n();
   const [data, setData] = useState<TrafficResp | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(CP_BACKEND);
+  const [open, setOpen] = useState<string | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
+  const [labelling, setLabelling] = useState<TrafficBackend | null>(null);
   const intervalSec = data?.settings.intervalSec ?? 60;
 
   useEffect(() => {
@@ -67,10 +70,10 @@ export function TrafficTab({ gatewayId }: { gatewayId: number }) {
     };
   }, [gatewayId, intervalSec]);
 
-  // The CP-limited route first, the rest as sent by the API (by daily volume).
+  // Pinned routes first; otherwise the API order (by daily volume).
   const rows = useMemo(() => {
     const all = data?.backends ?? [];
-    return [...all.filter((b) => b.backend === CP_BACKEND), ...all.filter((b) => b.backend !== CP_BACKEND)];
+    return [...all.filter((b) => b.pinned), ...all.filter((b) => !b.pinned)];
   }, [data]);
 
   if (!data) {
@@ -79,7 +82,8 @@ export function TrafficTab({ gatewayId }: { gatewayId: number }) {
       : <p className="admin-section__hint">{t("admin.gateways.loading")}</p>;
   }
 
-  const relay = rows.find((b) => b.backend === CP_BACKEND);
+  // Until the admin opens or closes a row, the first pinned one is open.
+  const openKey = open === undefined ? rows.find((b) => b.pinned)?.backend ?? null : open;
   const lastOk = data.lastOkAt != null ? formatTimestamp(data.lastOkAt, "7d") : "—";
   const partial = data.collectedSince != null && data.now - data.collectedSince < DAY - 300;
 
@@ -104,7 +108,6 @@ export function TrafficTab({ gatewayId }: { gatewayId: number }) {
       {data.status === "no_data" && <p className="admin-section__hint">{t("admin.gateways.traffic.noData")}</p>}
       {data.status === "warming" && <p className="admin-section__hint">{t("admin.gateways.traffic.warming")}</p>}
 
-      {relay && <CpCard relay={relay} settings={data.settings} />}
       {rows.length > 0 && partial && (
         <p className="admin-section__hint gw-tabhint">
           {t("admin.gateways.traffic.partial", { time: formatTimestamp(data.collectedSince!, "7d") })}
@@ -128,8 +131,9 @@ export function TrafficTab({ gatewayId }: { gatewayId: number }) {
                 gatewayId={gatewayId}
                 row={b}
                 version={data.lastOkAt ?? 0}
-                open={open === b.backend}
-                onToggle={() => setOpen((cur) => (cur === b.backend ? null : b.backend))}
+                open={openKey === b.backend}
+                onToggle={() => setOpen(openKey === b.backend ? null : b.backend)}
+                onLabel={() => setLabelling(b)}
               />
             ))}
           </div>
@@ -137,6 +141,16 @@ export function TrafficTab({ gatewayId }: { gatewayId: number }) {
       )}
       {rows.length > 0 && <p className="admin-section__hint gw-tabhint">{t("admin.gateways.traffic.accuracy")}</p>}
 
+      {labelling && (
+        <LabelDialog
+          gatewayId={gatewayId}
+          row={labelling}
+          onClose={() => setLabelling(null)}
+          onSaved={(backend, label) => setData((d) => (d
+            ? { ...d, backends: d.backends.map((b) => (b.backend === backend ? { ...b, ...label } : b)) }
+            : d))}
+        />
+      )}
       {editing && (
         <SettingsDialog
           settings={data.settings}
@@ -148,38 +162,16 @@ export function TrafficTab({ gatewayId }: { gatewayId: number }) {
   );
 }
 
-function CpCard({ relay, settings }: { relay: TrafficBackend; settings: TrafficSettings }) {
-  const { t } = useI18n();
-  const volume = useVolume();
-  const cp = estimateCp(relay.dayIn + relay.dayOut, settings.mbPerCp);
-  const pct = (cp / settings.cpLimit) * 100;
-  const tone = pct >= 90 ? "is-bad" : pct >= 70 ? "is-warn" : "";
-  return (
-    <div className="gw-card gw-cp">
-      <div className="gw-cp__head">
-        <strong>{t("admin.gateways.traffic.cp.title")}</strong>
-        <span>{t("admin.gateways.traffic.cp.value", { cp: cp.toFixed(cp < 10 ? 1 : 0), limit: settings.cpLimit, pct: Math.round(pct) })}</span>
-      </div>
-      <div className="gw-cp__bar" aria-hidden="true">
-        <span className={tone} style={{ width: `${Math.min(100, pct)}%` }} />
-      </div>
-      <p className="gw-muted gw-cp__note">
-        {t("admin.gateways.traffic.cp.note", { volume: volume(relay.dayIn + relay.dayOut), mb: settings.mbPerCp })}
-      </p>
-    </div>
-  );
-}
-
-function TrafficRow({ gatewayId, row, version, open, onToggle }: {
+function TrafficRow({ gatewayId, row, version, open, onToggle, onLabel }: {
   gatewayId: number;
   row: TrafficBackend;
   version: number;
   open: boolean;
   onToggle: () => void;
+  onLabel: () => void;
 }) {
   const { t } = useI18n();
   const volume = useVolume();
-  const labelKey = BACKEND_LABEL_KEYS[row.backend];
   const cell = (label: string, down: string, up: string) => (
     <span className="gw-traffic__cell">
       <span className="gw-traffic__label">{t(`admin.gateways.traffic.col.${label}`)}</span>
@@ -193,9 +185,9 @@ function TrafficRow({ gatewayId, row, version, open, onToggle }: {
         <span className="gw-traffic__name">
           <span className="gw-traffic__chevron" aria-hidden="true">{open ? "▾" : "▸"}</span>
           <span className="gw-traffic__names">
-            {labelKey ? (
+            {row.label ? (
               <>
-                <strong>{t(labelKey)}</strong>
+                <strong>{row.label}</strong>
                 <span className="gw-mono gw-muted gw-traffic__raw">{row.backend}</span>
               </>
             ) : <span className="gw-mono">{row.backend}</span>}
@@ -211,7 +203,17 @@ function TrafficRow({ gatewayId, row, version, open, onToggle }: {
           <span className="gw-muted">{t("admin.gateways.traffic.sessionsDay", { count: row.sessionsDay })}</span>
         </span>
       </button>
-      {open && <TrafficGraphs gatewayId={gatewayId} row={row} version={version} />}
+      {open && (
+        <>
+          <div className="gw-traffic__about">
+            {row.note && <p className="gw-muted gw-traffic__note">{row.note}</p>}
+            <button type="button" className="btn btn--soft gw-btn-sm" onClick={onLabel}>
+              {t("admin.gateways.traffic.label.edit")}
+            </button>
+          </div>
+          <TrafficGraphs gatewayId={gatewayId} row={row} version={version} />
+        </>
+      )}
     </div>
   );
 }
@@ -269,6 +271,42 @@ function TrafficGraphs({ gatewayId, row, version }: { gatewayId: number; row: Tr
   );
 }
 
+function LabelDialog({ gatewayId, row, onClose, onSaved }: {
+  gatewayId: number;
+  row: TrafficBackend;
+  onClose: () => void;
+  onSaved: (backend: string, label: TrafficLabel) => void;
+}) {
+  const { t } = useI18n();
+  const [label, setLabel] = useState(row.label);
+  const [note, setNote] = useState(row.note);
+  const [pinned, setPinned] = useState(row.pinned);
+  return (
+    <FormDialog
+      title={t("admin.gateways.traffic.label.edit")}
+      kicker={row.backend}
+      submitLabel={t("admin.gateways.traffic.save")}
+      onClose={onClose}
+      onSubmit={async () => {
+        const saved = await saveTrafficLabel(gatewayId, row.backend, { label, note, pinned });
+        onSaved(row.backend, { label: saved.label, note: saved.note, pinned: saved.pinned });
+        onClose();
+      }}
+    >
+      <Field label={t("admin.gateways.traffic.label.name")} hint={t("admin.gateways.traffic.label.nameHint")}>
+        <input className="input" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
+      </Field>
+      <Field label={t("admin.gateways.traffic.label.note")} hint={t("admin.gateways.traffic.label.noteHint")}>
+        <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <label className="gw-traffic__pin">
+        <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
+        {t("admin.gateways.traffic.label.pin")}
+      </label>
+    </FormDialog>
+  );
+}
+
 function SettingsDialog({ settings, onClose, onSaved }: {
   settings: TrafficSettings;
   onClose: () => void;
@@ -276,12 +314,8 @@ function SettingsDialog({ settings, onClose, onSaved }: {
 }) {
   const { t } = useI18n();
   const [interval, setIntervalSec] = useState(String(settings.intervalSec));
-  const [limit, setLimit] = useState(String(settings.cpLimit));
-  const [mb, setMb] = useState(String(settings.mbPerCp));
-  const num = (s: string) => (s.trim() ? Number(s.replace(",", ".")) : NaN);
-  const next: TrafficSettings = { intervalSec: num(interval), cpLimit: num(limit), mbPerCp: num(mb) };
-  const valid = Number.isInteger(next.intervalSec) && next.intervalSec >= 15 && next.intervalSec <= 3600
-    && next.cpLimit >= 1 && next.cpLimit <= 1_000_000 && next.mbPerCp >= 1 && next.mbPerCp <= 1_000_000;
+  const next: TrafficSettings = { intervalSec: interval.trim() ? Number(interval) : NaN };
+  const valid = Number.isInteger(next.intervalSec) && next.intervalSec >= 15 && next.intervalSec <= 3600;
 
   return (
     <FormDialog
@@ -296,12 +330,6 @@ function SettingsDialog({ settings, onClose, onSaved }: {
     >
       <Field label={t("admin.gateways.traffic.set.interval")} hint={t("admin.gateways.traffic.set.intervalHint")}>
         <input className="input" inputMode="numeric" value={interval} onChange={(e) => setIntervalSec(e.target.value)} />
-      </Field>
-      <Field label={t("admin.gateways.traffic.set.limit")} hint={t("admin.gateways.traffic.set.limitHint")}>
-        <input className="input" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />
-      </Field>
-      <Field label={t("admin.gateways.traffic.set.mb")} hint={t("admin.gateways.traffic.set.mbHint")}>
-        <input className="input" inputMode="decimal" value={mb} onChange={(e) => setMb(e.target.value)} />
       </Field>
     </FormDialog>
   );
